@@ -39,7 +39,7 @@ Record emulator model/API and test at least:
 
 - first launch and home screen;
 - saving time and challenge setup;
-- “试响一次” opens ringing UI;
+- “立即试响” opens the ringing UI, and the real test traverses AlarmManager → Receiver → Service;
 - Back and volume do not dismiss;
 - wrong QR does not dismiss and the bound QR does.
 
@@ -71,8 +71,9 @@ Do not call a feature production-ready based only on compilation, screenshots, o
 
 ## Current baseline
 
-- Fifteen JVM tests cover core next-trigger behavior, exact credential authorization, one-time completion, and local ZXing QR decoding.
-- Six Android 16 emulator instrumented tests cover installed offline policy/component exposure, main navigation, NFC UI lifecycle, and Back/volume handling.
+- Eighteen JVM tests cover core next-trigger behavior, production/test trigger isolation, runtime ringing state, exact credential authorization, one-time completion, and local ZXing QR decoding.
+- Fourteen Android 16 emulator instrumented tests cover installed offline policy/component exposure, alarm-clock delivery and notification entry points, launcher routing, navigation, NFC UI lifecycle, and Back/volume handling.
+- Alarm delivery integration tests cover isolated production/test PendingIntents, alarm notification entry points, AlarmManager test delivery, and launcher-to-challenge routing.
 - Android Lint runs with new warnings as errors; historical warnings are explicit debt.
 - The host gate checks the final dependency-merged manifest for Internet/network-state permissions.
 - Emulator smoke evidence exists for onboarding/home/ringing; physical QR/NFC and alarm-delivery reliability remain separate.

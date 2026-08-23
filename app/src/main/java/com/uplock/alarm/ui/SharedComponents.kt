@@ -59,7 +59,8 @@ internal fun ReadinessCard(
     onRequestExactAlarm: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestCamera: () -> Unit,
-    onRequestFullScreen: () -> Unit
+    onRequestFullScreen: () -> Unit,
+    onOpenNfc: () -> Unit
 ) {
     Surface(shape = RoundedCornerShape(24.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -69,17 +70,29 @@ internal fun ReadinessCard(
             PermissionRow("锁屏全屏显示", readiness.fullScreen, onRequestFullScreen)
             if (config.challengeType == ChallengeType.QR) {
                 PermissionRow("相机扫码", readiness.camera, onRequestCamera)
+            } else {
+                PermissionRow(
+                    label = if (readiness.nfcAvailable) "开启 NFC" else "此手机不支持 NFC",
+                    granted = readiness.nfcAvailable && readiness.nfcEnabled,
+                    onClick = onOpenNfc,
+                    canFix = readiness.nfcAvailable
+                )
             }
         }
     }
 }
 
 @Composable
-private fun PermissionRow(label: String, granted: Boolean, onClick: () -> Unit) {
+private fun PermissionRow(
+    label: String,
+    granted: Boolean,
+    onClick: () -> Unit,
+    canFix: Boolean = true
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !granted, onClick = onClick)
+            .clickable(enabled = !granted && canFix, onClick = onClick)
             .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -90,7 +103,11 @@ private fun PermissionRow(label: String, granted: Boolean, onClick: () -> Unit) 
         Spacer(Modifier.width(11.dp))
         Text(label, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
         Text(
-            if (granted) "已允许" else "去设置",
+            when {
+                granted -> "已允许"
+                canFix -> "去设置"
+                else -> "不可用"
+            },
             color = if (granted) Success else Wake,
             style = MaterialTheme.typography.labelLarge
         )

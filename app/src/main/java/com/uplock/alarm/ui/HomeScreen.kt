@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,17 +64,23 @@ internal fun HomeScreen(
     readiness: SystemReadiness,
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
+    onNfcHelp: () -> Unit,
     onRequestExactAlarm: () -> Unit,
     onRequestNotifications: () -> Unit,
     onRequestCamera: () -> Unit,
     onRequestFullScreen: () -> Unit,
-    onTestAlarm: () -> Unit
+    onOpenNfc: () -> Unit,
+    onPreviewAlarm: () -> Unit,
+    onScheduleRealTest: () -> Unit
 ) {
     val next = remember(config, ZonedDateTime.now().minute) {
         AlarmTimeCalculator.nextTrigger(config, ZonedDateTime.now())
     }
-    val allReady = readiness.exactAlarm && readiness.notifications && readiness.fullScreen &&
-        (config.challengeType != ChallengeType.QR || readiness.camera)
+    val challengeReady = when (config.challengeType) {
+        ChallengeType.QR -> readiness.camera
+        ChallengeType.NFC -> readiness.nfcAvailable && readiness.nfcEnabled
+    }
+    val allReady = readiness.exactAlarm && readiness.notifications && readiness.fullScreen && challengeReady
 
     Column(
         modifier = Modifier
@@ -171,7 +178,8 @@ internal fun HomeScreen(
                 onRequestExactAlarm = onRequestExactAlarm,
                 onRequestNotifications = onRequestNotifications,
                 onRequestCamera = onRequestCamera,
-                onRequestFullScreen = onRequestFullScreen
+                onRequestFullScreen = onRequestFullScreen,
+                onOpenNfc = onOpenNfc
             )
         }
 
@@ -181,13 +189,25 @@ internal fun HomeScreen(
             shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Night)
         ) { Text("修改闹钟") }
+        if (config.challengeType == ChallengeType.NFC) {
+            TextButton(
+                onClick = onNfcHelp,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("NFC 使用说明 / 重新绑定", color = Wake) }
+        }
         OutlinedButton(
-            onClick = onTestAlarm,
+            onClick = onPreviewAlarm,
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(18.dp)
-        ) { Text("试响一次", color = Ink) }
+        ) { Text("立即试响声音和停止页", color = Ink) }
+        OutlinedButton(
+            onClick = onScheduleRealTest,
+            enabled = allReady,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(18.dp)
+        ) { Text("1 分钟后真实测试", color = if (allReady) Ink else Muted) }
         Text(
-            "建议试响一次并锁屏验证。关机、强制停止或卸载应用仍会中断闹钟。",
+            "立即试响只验证声音和停止页；真实测试才会经过正式定时链路。请分别在亮屏和锁屏状态验证。关机、强制停止或卸载应用仍会中断闹钟。",
             color = Muted,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,

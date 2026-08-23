@@ -12,11 +12,16 @@ import kotlinx.coroutines.launch
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        val kind = AlarmTriggerKind.fromTestFlag(
+            intent?.getBooleanExtra(EXTRA_IS_TEST, false) == true
+        )
         ContextCompat.startForegroundService(
             context,
             Intent(context, AlarmRingingService::class.java)
                 .setAction(AlarmRingingService.ACTION_START)
         )
+
+        if (!kind.rescheduleAfterDelivery) return
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -27,5 +32,9 @@ class AlarmReceiver : BroadcastReceiver() {
                 pendingResult.finish()
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_IS_TEST = "com.uplock.alarm.extra.IS_TEST"
     }
 }

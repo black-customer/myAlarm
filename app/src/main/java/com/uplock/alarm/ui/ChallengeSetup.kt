@@ -114,9 +114,36 @@ internal fun ChallengeSetup(
                 ) { Text("NFC", fontWeight = FontWeight.Black, color = Night, fontSize = 25.sp) }
                 Spacer(Modifier.size(14.dp))
                 Text("准备一枚可写的 NFC 标签", style = MaterialTheme.typography.titleLarge)
-                Text("写入后把它贴在「${draft.challengeLabel}」", color = Muted, textAlign = TextAlign.Center)
+                Text(
+                    "你需要：支持 NFC 的 Android 手机 + 一枚可写 NDEF 标签",
+                    color = Muted,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.size(10.dp))
+                Surface(shape = RoundedCornerShape(18.dp), color = Cloud) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("购买关键词：NTAG213 / 215 / 216 可写 NFC 标签或贴纸")
+                        Text("1. 开启手机 NFC", color = Muted)
+                        Text("2. 点击下方“写入”，把手机背部感应区贴住标签", color = Muted)
+                        Text("3. 保持不动直到提示成功，再贴到「${draft.challengeLabel}」", color = Muted)
+                        Text(
+                            "不要尝试写入银行卡、身份证、公交卡或门禁卡。",
+                            color = Wake,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
                 Spacer(Modifier.size(16.dp))
-                if (!readiness.nfcEnabled) {
+                if (!readiness.nfcAvailable) {
+                    Text(
+                        "这台手机没有可用的 NFC，请返回选择免费的二维码方案。",
+                        color = Wake,
+                        textAlign = TextAlign.Center
+                    )
+                } else if (!readiness.nfcEnabled) {
                     OutlinedButton(onClick = onOpenNfc) { Text("先开启 NFC") }
                 } else {
                     Button(

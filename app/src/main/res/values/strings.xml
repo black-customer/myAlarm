@@ -3,6 +3,7 @@
     <string name="app_name">起身</string>
     <string name="alarm_channel_name">闹钟响铃</string>
     <string name="alarm_channel_description">准时响铃并显示扫码解锁界面</string>
-    <string name="alarm_notification_title">该起床了</string>
-    <string name="alarm_notification_body">完成你的起身任务才能停止闹钟</string>
+    <string name="alarm_notification_title">闹钟正在响铃</string>
+    <string name="alarm_notification_body">点击打开停止任务，完成扫码或碰 NFC 后才能停止</string>
+    <string name="alarm_notification_action">打开停止页</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.uplock.alarm.ui
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import com.uplock.alarm.ui.theme.Wake
 internal fun SetupFlow(
     existing: AlarmConfig,
     isFirstSetup: Boolean,
+    initialStep: Int = 0,
     readiness: SystemReadiness,
     onSave: (AlarmConfig) -> Unit,
     onCancel: (() -> Unit)?,
@@ -58,7 +60,7 @@ internal fun SetupFlow(
     onRequestFullScreen: () -> Unit,
     onOpenNfc: () -> Unit
 ) {
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    var step by rememberSaveable { mutableIntStateOf(initialStep) }
     var draft by remember(existing) {
         mutableStateOf(
             existing.copy(
@@ -68,6 +70,9 @@ internal fun SetupFlow(
     }
     val scroll = rememberScrollState()
     LaunchedEffect(step) { scroll.animateScrollTo(0) }
+    BackHandler(enabled = step > 0 || onCancel != null) {
+        if (step > 0) step-- else onCancel?.invoke()
+    }
 
     Column(
         modifier = Modifier
@@ -135,11 +140,12 @@ internal fun SetupFlow(
                     onRequestExactAlarm = onRequestExactAlarm,
                     onRequestNotifications = onRequestNotifications,
                     onRequestCamera = onRequestCamera,
-                    onRequestFullScreen = onRequestFullScreen
+                    onRequestFullScreen = onRequestFullScreen,
+                    onOpenNfc = onOpenNfc
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    "完成后请使用“试响一次”验证声音、锁屏显示和任务点位。部分国产手机还需要把本应用加入后台运行白名单。",
+                    "完成后先用“立即试响”验证声音和停止页，再用“1 分钟后真实测试”分别验证亮屏通知与锁屏显示。部分国产手机还需要把本应用加入后台运行白名单。",
                     color = Muted,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -159,7 +165,10 @@ internal fun SetupFlow(
                 0 -> draft.days.isNotEmpty()
                 1 -> draft.challengeReady
                 else -> readiness.exactAlarm && readiness.notifications && readiness.fullScreen &&
-                    (draft.challengeType != ChallengeType.QR || readiness.camera)
+                    when (draft.challengeType) {
+                        ChallengeType.QR -> readiness.camera
+                        ChallengeType.NFC -> readiness.nfcAvailable && readiness.nfcEnabled
+                    }
             }
             Button(
                 onClick = {

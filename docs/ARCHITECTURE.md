@@ -15,10 +15,15 @@ MainViewModel ----> AlarmScheduler
         v
 AlarmRepository ----> DataStore preferences
 
-AlarmManager -> AlarmReceiver -> AlarmRingingService -> AlarmRingingActivity
-                                               |
-                                               v
-                                  QR / NFC credential verifier
+AlarmManager(setAlarmClock) -> AlarmReceiver -> AlarmRingingService
+                                                    |
+                                  full-screen / heads-up notification
+                                                    |
+                                                    v
+                                       AlarmRingingActivity
+                                                    |
+                                                    v
+                                       QR / NFC verifier
 ```
 
 Higher layers may depend on lower-level abstractions. Persistence and scheduling must not depend on Compose UI. Pure time calculations must remain Android-free so they can run as local JVM tests.
@@ -28,9 +33,9 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 - `data/AlarmConfig.kt`: immutable configuration model, including time, selected weekdays, enabled state, challenge type, and bound credential.
 - `data/AlarmRepository.kt`: local persistence and the source of truth for configuration.
 - `alarm/AlarmTimeCalculator.kt`: pure calculation of the next eligible trigger.
-- `alarm/AlarmScheduler.kt`: translates persisted configuration into `AlarmManager` operations.
+- `alarm/AlarmScheduler.kt`: translates persisted configuration into alarm-clock operations; production and test PendingIntents are isolated.
 - `alarm/AlarmReceiver.kt`: starts the foreground ringing service when a scheduled broadcast arrives.
-- `alarm/AlarmRingingService.kt`: owns active sound, vibration, foreground notification, and ringing lifecycle.
+- `alarm/AlarmRingingService.kt`: owns active sound, vibration, foreground notification, and ringing lifecycle; exposes process-local ringing state for UI routing only.
 - `AlarmRingingActivity.kt`: lock-screen challenge host. Successful credential verification is the normal dismissal boundary.
 - `challenge/`: QR and NFC encoding/decoding. QR frames are decoded locally with ZXing; no ML telemetry SDK is present. The payload is a random opaque credential, not personal or location data.
 - `ui/`: Compose presentation, onboarding, home/settings, and ringing screens.
@@ -41,19 +46,20 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 
 1. UI emits a user event.
 2. `MainViewModel` validates and persists configuration through `AlarmRepository`.
-3. `AlarmScheduler` cancels stale pending intents and schedules the next exact occurrence.
+3. `AlarmScheduler` cancels stale production pending intents and registers the next occurrence with `setAlarmClock`.
 4. UI renders persisted state and the calculated next trigger.
 
 ### Ring and dismiss
 
 1. `AlarmManager` invokes `AlarmReceiver`.
 2. The receiver starts `AlarmRingingService` as a foreground service.
-3. The service starts sound/vibration and presents the full-screen ringing activity.
-4. QR/NFC parsing produces a candidate credential.
-5. The Activity authorizer accepts only an exact match and only once.
-6. The Activity passes the candidate credential to the non-exported ringing service.
-7. The service re-reads the persisted credential and independently verifies it before stopping.
-8. Verified completion releases ringing resources, then schedules the next occurrence.
+3. The service starts sound/vibration and posts an ongoing alarm notification with full-screen, content, and action entry points.
+4. Android may launch the full-screen Activity while locked; while unlocked it may show a heads-up notification. Opening UpLock while the process is ringing also routes to the challenge Activity.
+5. QR/NFC parsing produces a candidate credential.
+6. The Activity authorizer accepts only an exact match and only once.
+7. The Activity passes the candidate credential to the non-exported ringing service.
+8. The service re-reads the persisted credential and independently verifies it before stopping.
+9. Verified completion releases ringing resources; production delivery has already scheduled the next occurrence.
 
 ### Restore
 
@@ -72,7 +78,7 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 
 - One repeating alarm only.
 - No controlled emergency recovery workflow yet.
-- No automated instrumented test suite yet; device-sensitive behavior is covered by the manual acceptance checklist.
+- Instrumented coverage exists for the initial alarm delivery and UI routing boundaries; process-death and physical-device coverage remain incomplete.
 - Android OEM battery and lock-screen behavior still needs a physical-device matrix.
 
 Tracked remediation lives in `TECH_DEBT.md` rather than being hidden in feature work.

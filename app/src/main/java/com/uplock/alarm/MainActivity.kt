@@ -2,7 +2,6 @@ package com.uplock.alarm
 
 import android.Manifest
 import android.app.AlarmManager
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +11,7 @@ import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,7 +23,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.uplock.alarm.alarm.AlarmNotificationPolicy
 import com.uplock.alarm.alarm.AlarmRingingService
+import com.uplock.alarm.alarm.AlarmRuntimeState
 import com.uplock.alarm.alarm.AlarmScheduler
 import com.uplock.alarm.challenge.NfcChallenge
 import com.uplock.alarm.data.AlarmRepository
@@ -32,6 +36,7 @@ import com.uplock.alarm.ui.UpLockApp
 import com.uplock.alarm.ui.theme.UpLockTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,6 +57,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AlarmNotificationPolicy.ensureChannel(this)
         refreshReadiness()
         setContent {
             val config by viewModel.config.collectAsStateWithLifecycle()
@@ -70,8 +76,16 @@ class MainActivity : ComponentActivity() {
                     onRequestCamera = ::requestCamera,
                     onRequestFullScreen = ::requestFullScreenPermission,
                     onOpenNfc = ::openNfcSettings,
-                    onTestAlarm = ::startTestAlarm
+                    onPreviewAlarm = ::startPreviewAlarm,
+                    onScheduleRealTest = ::scheduleRealAlarmTest
                 )
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                AlarmRuntimeState.ringing.filter { it }.collect {
+                    openRingingScreen()
+                }
             }
         }
     }
@@ -98,11 +112,9 @@ class MainActivity : ComponentActivity() {
         readiness = SystemReadiness(
             exactAlarm = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                 getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
-            notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+            notifications = AlarmNotificationPolicy.areAlertsReady(this),
             camera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
-            fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-                getSystemService(NotificationManager::class.java).canUseFullScreenIntent(),
+            fullScreen = AlarmNotificationPolicy.canUseFullScreenIntent(this),
             nfcAvailable = adapter != null,
             nfcEnabled = adapter?.isEnabled == true
         )
@@ -121,8 +133,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestNotifications() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            runCatching { startActivity(AlarmNotificationPolicy.settingsIntent(this)) }
+                .onFailure {
+                    startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        }
+                    )
+                }
         }
     }
 
@@ -198,13 +225,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startTestAlarm() {
-        requestNotifications()
+    private fun startPreviewAlarm() {
+        if (!AlarmNotificationPolicy.areAlertsReady(this)) requestNotifications()
         ContextCompat.startForegroundService(
             this,
             Intent(this, AlarmRingingService::class.java).setAction(AlarmRingingService.ACTION_START)
         )
-        startActivity(Intent(this, AlarmRingingActivity::class.java))
+        openRingingScreen()
+    }
+
+    private fun scheduleRealAlarmTest() {
+        val triggerAtMillis = AlarmScheduler(this).scheduleTest()
+        val message = if (triggerAtMillis != null) {
+            "已安排 1 分钟后的真实测试，请分别尝试亮屏和锁屏等待"
+        } else {
+            "无法安排真实测试，请先允许准点响铃"
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun openRingingScreen() {
+        startActivity(
+            Intent(this, AlarmRingingActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        )
     }
 
     private companion object {

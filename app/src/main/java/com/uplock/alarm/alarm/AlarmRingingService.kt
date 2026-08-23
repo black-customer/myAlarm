@@ -1,9 +1,5 @@
 package com.uplock.alarm.alarm
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -17,9 +13,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import androidx.core.app.NotificationCompat
-import com.uplock.alarm.AlarmRingingActivity
-import com.uplock.alarm.R
 import com.uplock.alarm.challenge.ChallengeCredential
 import com.uplock.alarm.data.AlarmRepository
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +30,7 @@ class AlarmRingingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        AlarmNotificationPolicy.ensureChannel(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -46,7 +39,8 @@ class AlarmRingingService : Service() {
             return if (isRinging()) START_STICKY else START_NOT_STICKY
         }
 
-        startForeground(NOTIFICATION_ID, alarmNotification())
+        startForeground(NOTIFICATION_ID, AlarmNotificationFactory.create(this))
+        AlarmRuntimeState.markRinging(true)
         acquireWakeLock()
         startSound()
         startVibration()
@@ -54,6 +48,7 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        AlarmRuntimeState.markRinging(false)
         serviceScope.cancel()
         mediaPlayer?.runCatching {
             if (isPlaying) stop()
@@ -71,52 +66,16 @@ class AlarmRingingService : Service() {
     private fun verifyDismissal(candidateToken: String?, startId: Int) {
         serviceScope.launch {
             val expectedToken = runCatching { repository.config.first().challengeToken }.getOrNull()
-            if (ChallengeCredential.matches(expectedToken, candidateToken) || !isRinging()) {
+            if (ChallengeCredential.matches(expectedToken, candidateToken)) {
+                AlarmRuntimeState.markRinging(false)
+                stopSelfResult(startId)
+            } else if (!isRinging()) {
                 stopSelfResult(startId)
             }
         }
     }
 
     private fun isRinging(): Boolean = mediaPlayer != null || wakeLock?.isHeld == true
-
-    private fun alarmNotification(): Notification {
-        val fullScreenIntent = PendingIntent.getActivity(
-            this,
-            7302,
-            Intent(this, AlarmRingingActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.alarm_notification_title))
-            .setContentText(getString(R.string.alarm_notification_body))
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setContentIntent(fullScreenIntent)
-            .setFullScreenIntent(fullScreenIntent, true)
-            .build()
-    }
-
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.alarm_channel_name),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = getString(R.string.alarm_channel_description)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setSound(null, null)
-            enableVibration(false)
-            setBypassDnd(true)
-        }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-    }
 
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
@@ -167,7 +126,6 @@ class AlarmRingingService : Service() {
         const val ACTION_START = "com.uplock.alarm.action.START"
         const val ACTION_DISMISS_COMPLETED = "com.uplock.alarm.action.DISMISS_COMPLETED"
         const val EXTRA_CHALLENGE_TOKEN = "com.uplock.alarm.extra.CHALLENGE_TOKEN"
-        private const val CHANNEL_ID = "alarm_ringing"
-        private const val NOTIFICATION_ID = 7300
+        private const val NOTIFICATION_ID = AlarmNotificationPolicy.NOTIFICATION_ID
     }
 }

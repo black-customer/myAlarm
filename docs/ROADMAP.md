@@ -30,7 +30,9 @@ Exit criteria: the complete gate passes from a clean checkout and governance fil
 - Completed: add the first instrumented suite for installed-manifest policy, navigation, NFC UI lifecycle, and Back/volume handling.
 - Completed: require Activity + Service credential verification and add negative/one-time JVM tests.
 - Completed: remove ML telemetry transport and enforce offline policy on the final merged manifest.
-- Remaining: add persistence/process-death and full service-intent integration tests.
+- Completed: make the scheduled alarm challenge page reachable through system notification and app-launch fallbacks; split preview from real delivery testing.
+- Completed: restore edit-flow Back navigation and add NFC hardware onboarding.
+- Remaining: add persistence/process-death and verified service-dismissal integration tests.
 - Complete Android 12+ physical-device acceptance for QR and NFC.
 - Test reboot, timezone, overnight idle, battery saver, and exact-alarm permission transitions.
 - Build an OEM matrix starting with the actual devices available to the project owner.
