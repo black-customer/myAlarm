@@ -1,0 +1,53 @@
+# Product and engineering roadmap
+
+The current target is a dependable sideloaded alpha. App-store work is deliberately deferred.
+
+## Phase 0 — Functional MVP (implemented)
+
+- One weekday-repeating exact alarm.
+- Foreground ringing with lock-screen UI, sound, and vibration.
+- QR and NFC binding with credential-gated dismissal.
+- Restore after boot/time/timezone/package/permission events.
+- Permission onboarding and one-time smoke test.
+- Offline local persistence.
+
+Exit evidence: build and initial emulator smoke exist. Full real-device acceptance remains open.
+
+## Phase 1 — Safe iteration baseline (current)
+
+- Repository `AGENTS.md` and Definition of Done.
+- Architecture, testing, development, ADR, changelog, contribution, and debt records.
+- One-command local quality gate and GitHub CI.
+- Lint baseline that rejects new warnings.
+- Repository-level QA skill for repeatable coding-agent verification.
+- Initial Git history baseline.
+
+Exit criteria: the complete gate passes from a clean checkout and governance files are versioned.
+
+## Phase 2 — Reliability alpha
+
+- Split the oversized Compose application file before adding another major flow.
+- Add instrumented tests for persistence, navigation, service intents, and dismissal authorization.
+- Complete Android 12+ physical-device acceptance for QR and NFC.
+- Test reboot, timezone, overnight idle, battery saver, and exact-alarm permission transitions.
+- Build an OEM matrix starting with the actual devices available to the project owner.
+- Design a deliberate emergency recovery policy that cannot become an easy sleepy bypass.
+
+Exit criteria: all core acceptance cases pass on at least one physical Android 12+ device, with no known challenge bypass.
+
+## Phase 3 — Product alpha
+
+- Multiple alarms and one-time alarms.
+- Custom alarm sound, gradual volume, and vibration patterns.
+- Local wake-up history and streaks.
+- Accessibility, larger text, TalkBack, dark mode, and small-screen review.
+- Performance and battery profiling.
+
+Each item requires its own acceptance criteria and must not weaken Phase 2 reliability.
+
+## Deferred until explicitly approved
+
+- App-store signing, listing, policy, privacy page, and marketing assets.
+- Accounts, cloud sync, telemetry, ads, or any network permission.
+- Holiday/calendar integration.
+- Companion hardware beyond passive QR/NFC tags.

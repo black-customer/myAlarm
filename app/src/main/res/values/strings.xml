@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">起身</string>
+    <string name="alarm_channel_name">闹钟响铃</string>
+    <string name="alarm_channel_description">准时响铃并显示扫码解锁界面</string>
+    <string name="alarm_notification_title">该起床了</string>
+    <string name="alarm_notification_body">完成你的起身任务才能停止闹钟</string>
+</resources>
