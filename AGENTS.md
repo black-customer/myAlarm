@@ -24,7 +24,7 @@ UpLock（起身）is an offline-first native Android alarm. A ringing alarm is n
 - `ui/`: Compose screens and theme. Activity classes only bridge Android lifecycle/system APIs into UI state.
 - UI must not write preferences or schedule alarms directly. Route those operations through the ViewModel/repository/scheduler boundary.
 - Prefer unidirectional data flow: immutable UI state down, user events up. Keep Android-dependent code out of local unit-testable calculations.
-- Before adding another responsibility to a file over roughly 400 lines, split it by screen or responsibility. `MainApp.kt` is recorded technical debt and must be reduced before adding a new major UI flow.
+- Before adding another responsibility to a file over roughly 400 lines, split it by screen or responsibility. Keep the current screen-level UI split intact instead of rebuilding a monolithic app file.
 
 See `docs/ARCHITECTURE.md` and the ADRs in `docs/decisions/` before changing boundaries.
 
@@ -36,10 +36,11 @@ See `docs/ARCHITECTURE.md` and the ADRs in `docs/decisions/` before changing bou
 4. Run the repository quality gate from the root:
    - Windows: `powershell -ExecutionPolicy Bypass -File scripts/verify.ps1`
    - macOS/Linux/CI: `bash scripts/verify.sh`
+   - When Android integration/UI code or `androidTest` changes and a target is available, also run `scripts/verify-device.ps1` or `scripts/verify-device.sh`.
 5. If behavior changes, update `CHANGELOG.md` and the relevant docs or `docs/ACCEPTANCE_TESTS.md` in the same change.
 6. State exactly what was automated, emulator-tested, and real-device-tested. Never turn “build passed” into “alarm reliability verified.”
 
-The gate runs repository policy checks, JVM tests, Android Lint, and a debug APK build. Existing Lint debt is recorded in `app/lint-baseline.xml`; new warnings fail the gate. Do not regenerate the baseline merely to make CI green. Fix new warnings, and only shrink the baseline when existing debt is resolved.
+The gate runs repository policy checks, dependency-merged manifest policy checks, JVM tests, Android Lint, and a debug APK build. Existing Lint debt is recorded in `app/lint-baseline.xml`; new warnings fail the gate. Do not regenerate the baseline merely to make CI green. Fix new warnings, and only shrink the baseline when existing debt is resolved.
 
 ## Testing expectations
 

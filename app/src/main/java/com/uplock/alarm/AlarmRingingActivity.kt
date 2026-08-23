@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.uplock.alarm.alarm.AlarmRingingService
+import com.uplock.alarm.challenge.ChallengeCompletionAuthorizer
 import com.uplock.alarm.challenge.NfcChallenge
 import com.uplock.alarm.data.AlarmRepository
 import com.uplock.alarm.data.ChallengeType
@@ -24,11 +25,10 @@ import com.uplock.alarm.ui.AlarmRingingScreen
 import com.uplock.alarm.ui.theme.UpLockTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
 
 class AlarmRingingActivity : ComponentActivity() {
     private val repository by lazy { AlarmRepository(this) }
-    private val completed = AtomicBoolean(false)
+    private val completionAuthorizer = ChallengeCompletionAuthorizer()
     private var expectedNfcToken: String? = null
     private var nfcReaderActive = false
 
@@ -62,7 +62,9 @@ class AlarmRingingActivity : ComponentActivity() {
                         Manifest.permission.CAMERA
                     ) == PackageManager.PERMISSION_GRANTED,
                     onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
-                    onChallengeCompleted = ::completeChallenge,
+                    onChallengeCompleted = { candidateToken ->
+                        completeChallenge(config?.challengeToken, candidateToken)
+                    },
                     onNfcListening = { enabled, token ->
                         if (enabled) enableNfcReader(token) else disableNfcReader()
                     }
@@ -102,7 +104,7 @@ class AlarmRingingActivity : ComponentActivity() {
             this,
             { tag ->
                 val token = NfcChallenge.read(tag)
-                if (token == expectedNfcToken) runOnUiThread { completeChallenge() }
+                runOnUiThread { completeChallenge(expectedNfcToken, token) }
             },
             NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
                 NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V or
@@ -120,12 +122,13 @@ class AlarmRingingActivity : ComponentActivity() {
         if (clearExpectedToken) expectedNfcToken = null
     }
 
-    private fun completeChallenge() {
-        if (!completed.compareAndSet(false, true)) return
+    private fun completeChallenge(expectedToken: String?, candidateToken: String?) {
+        if (!completionAuthorizer.tryAuthorize(expectedToken, candidateToken)) return
         disableNfcReader()
         startService(
             Intent(this, AlarmRingingService::class.java)
                 .setAction(AlarmRingingService.ACTION_DISMISS_COMPLETED)
+                .putExtra(AlarmRingingService.EXTRA_CHALLENGE_TOKEN, candidateToken)
         )
         lifecycleScope.launch {
             delay(900)

@@ -21,7 +21,7 @@ These run in the mandatory quality gate.
 
 ### Instrumented and Compose tests — integration changes
 
-Location: `app/src/androidTest` (to be established under TD-002).
+Location: `app/src/androidTest`. Run with `scripts/verify-device.ps1` or `scripts/verify-device.sh` on a connected target.
 
 Use for:
 
@@ -71,7 +71,9 @@ Do not call a feature production-ready based only on compilation, screenshots, o
 
 ## Current baseline
 
-- Automated JVM tests cover core next-trigger behavior.
+- Fifteen JVM tests cover core next-trigger behavior, exact credential authorization, one-time completion, and local ZXing QR decoding.
+- Six Android 16 emulator instrumented tests cover installed offline policy/component exposure, main navigation, NFC UI lifecycle, and Back/volume handling.
 - Android Lint runs with new warnings as errors; historical warnings are explicit debt.
-- Emulator smoke evidence exists for the initial onboarding/home/ringing flow.
+- The host gate checks the final dependency-merged manifest for Internet/network-state permissions.
+- Emulator smoke evidence exists for onboarding/home/ringing; physical QR/NFC and alarm-delivery reliability remain separate.
 - The complete Android 12+ physical-device acceptance checklist has not yet been recorded as passed.

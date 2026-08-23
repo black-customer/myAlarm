@@ -13,7 +13,7 @@ The current target is a dependable sideloaded alpha. App-store work is deliberat
 
 Exit evidence: build and initial emulator smoke exist. Full real-device acceptance remains open.
 
-## Phase 1 — Safe iteration baseline (current)
+## Phase 1 — Safe iteration baseline (complete)
 
 - Repository `AGENTS.md` and Definition of Done.
 - Architecture, testing, development, ADR, changelog, contribution, and debt records.
@@ -24,10 +24,13 @@ Exit evidence: build and initial emulator smoke exist. Full real-device acceptan
 
 Exit criteria: the complete gate passes from a clean checkout and governance files are versioned.
 
-## Phase 2 — Reliability alpha
+## Phase 2 — Reliability alpha (current)
 
-- Split the oversized Compose application file before adding another major flow.
-- Add instrumented tests for persistence, navigation, service intents, and dismissal authorization.
+- Completed: split the oversized Compose application file by screen/responsibility.
+- Completed: add the first instrumented suite for installed-manifest policy, navigation, NFC UI lifecycle, and Back/volume handling.
+- Completed: require Activity + Service credential verification and add negative/one-time JVM tests.
+- Completed: remove ML telemetry transport and enforce offline policy on the final merged manifest.
+- Remaining: add persistence/process-death and full service-intent integration tests.
 - Complete Android 12+ physical-device acceptance for QR and NFC.
 - Test reboot, timezone, overnight idle, battery saver, and exact-alarm permission transitions.
 - Build an OEM matrix starting with the actual devices available to the project owner.

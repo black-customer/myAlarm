@@ -3,6 +3,7 @@ package com.uplock.alarm.challenge
 import android.annotation.SuppressLint
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -14,12 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 @SuppressLint("UnsafeOptInUsageError")
 @Composable
@@ -33,14 +29,7 @@ fun QrScannerView(
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
-    val processing = remember { AtomicBoolean(false) }
-    val scanner = remember {
-        BarcodeScanning.getClient(
-            BarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                .build()
-        )
-    }
+    val decoder = remember { QrFrameDecoder() }
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
@@ -66,26 +55,15 @@ fun QrScannerView(
                     .build()
                     .also { useCase ->
                         useCase.setAnalyzer(cameraExecutor) { imageProxy ->
-                            val mediaImage = imageProxy.image
-                            if (mediaImage == null || !processing.compareAndSet(false, true)) {
+                            try {
+                                decodeQr(decoder, imageProxy)?.let { code ->
+                                    mainExecutor.execute { onCodeFound(code) }
+                                }
+                            } catch (_: Exception) {
+                                mainExecutor.execute { onError("二维码识别异常，请重新对准") }
+                            } finally {
                                 imageProxy.close()
-                                return@setAnalyzer
                             }
-                            val image = InputImage.fromMediaImage(
-                                mediaImage,
-                                imageProxy.imageInfo.rotationDegrees
-                            )
-                            scanner.process(image)
-                                .addOnSuccessListener(mainExecutor) { barcodes ->
-                                    barcodes.firstNotNullOfOrNull { it.rawValue }?.let(onCodeFound)
-                                }
-                                .addOnFailureListener(mainExecutor) {
-                                    onError("没有识别到二维码，请对准后重试")
-                                }
-                                .addOnCompleteListener {
-                                    processing.set(false)
-                                    imageProxy.close()
-                                }
                         }
                     }
                 cameraProvider.bindToLifecycle(
@@ -106,9 +84,32 @@ fun QrScannerView(
     }
 
     DisposableEffect(Unit) {
-        onDispose {
-            scanner.close()
-            cameraExecutor.shutdown()
+        onDispose { cameraExecutor.shutdown() }
+    }
+}
+
+private fun decodeQr(decoder: QrFrameDecoder, imageProxy: ImageProxy): String? =
+    decoder.decode(copyLuminancePlane(imageProxy), imageProxy.width, imageProxy.height)
+
+private fun copyLuminancePlane(imageProxy: ImageProxy): ByteArray {
+    val plane = imageProxy.planes.first()
+    val buffer = plane.buffer.duplicate()
+    buffer.rewind()
+    val width = imageProxy.width
+    val height = imageProxy.height
+    val output = ByteArray(width * height)
+
+    if (plane.pixelStride == 1 && plane.rowStride == width) {
+        buffer.get(output)
+        return output
+    }
+
+    var destination = 0
+    for (row in 0 until height) {
+        val rowStart = row * plane.rowStride
+        for (column in 0 until width) {
+            output[destination++] = buffer.get(rowStart + column * plane.pixelStride)
         }
     }
+    return output
 }

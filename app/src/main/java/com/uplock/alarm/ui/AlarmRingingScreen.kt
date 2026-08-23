@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uplock.alarm.challenge.QrScannerView
+import com.uplock.alarm.challenge.ChallengeCredential
 import com.uplock.alarm.data.AlarmConfig
 import com.uplock.alarm.data.ChallengeType
 import com.uplock.alarm.ui.theme.Dawn
@@ -57,7 +58,7 @@ fun AlarmRingingScreen(
     config: AlarmConfig?,
     hasCameraPermission: Boolean,
     onRequestCamera: () -> Unit,
-    onChallengeCompleted: () -> Unit,
+    onChallengeCompleted: (String) -> Unit,
     onNfcListening: (Boolean, String) -> Unit
 ) {
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -99,7 +100,7 @@ fun AlarmRingingScreen(
                     onRequestCamera = onRequestCamera,
                     onMatched = {
                         success = true
-                        onChallengeCompleted()
+                        onChallengeCompleted(it)
                     },
                     onError = { errorText = it }
                 )
@@ -127,7 +128,7 @@ private fun QrAlarmTask(
     expectedToken: String,
     hasCameraPermission: Boolean,
     onRequestCamera: () -> Unit,
-    onMatched: () -> Unit,
+    onMatched: (String) -> Unit,
     onError: (String) -> Unit
 ) {
     Surface(
@@ -153,7 +154,11 @@ private fun QrAlarmTask(
                 QrScannerView(
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp)),
                     onCodeFound = { code ->
-                        if (code == expectedToken) onMatched() else onError("不是绑定的停止码，继续寻找指定二维码")
+                        if (ChallengeCredential.matches(expectedToken, code)) {
+                            onMatched(code)
+                        } else {
+                            onError("不是绑定的停止码，继续寻找指定二维码")
+                        }
                     },
                     onError = onError
                 )

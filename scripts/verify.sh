@@ -6,6 +6,7 @@ cd "$project_root"
 
 ./gradlew --no-daemon --stacktrace \
   verifyProjectGuardrails \
+  verifyMergedManifestPolicy \
   testDebugUnitTest \
   lintDebug \
   assembleDebug

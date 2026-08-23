@@ -18,6 +18,8 @@ tasks.register("verifyProjectGuardrails") {
             "docs/TESTING.md",
             "docs/ROADMAP.md",
             "docs/STATUS.md",
+            "scripts/verify-device.ps1",
+            "scripts/verify-device.sh",
             ".agents/skills/uplock-android-qa/SKILL.md"
         )
         val missingFiles = requiredFiles.filterNot { file(it).isFile }
@@ -28,6 +30,9 @@ tasks.register("verifyProjectGuardrails") {
         val manifest = file("app/src/main/AndroidManifest.xml").readText()
         check("android.permission.INTERNET" !in manifest) {
             "UpLock is offline-first. Adding INTERNET permission requires an explicit product decision and ADR."
+        }
+        check("android.permission.ACCESS_NETWORK_STATE" !in manifest) {
+            "UpLock is offline-first. Adding network-state permission requires an explicit product decision and ADR."
         }
         check("android:usesCleartextTraffic=\"true\"" !in manifest) {
             "Cleartext traffic must never be enabled."

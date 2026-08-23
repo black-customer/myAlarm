@@ -58,7 +58,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify.ps1
 - `ui/`：首次设置、主页、锁屏任务界面和视觉主题
 - `AlarmRingingActivity`：锁屏显示、屏蔽返回/音量键、只在凭证匹配后停止服务
 
-二维码只包含一个随机 UUID 凭证，不包含姓名、时间或位置。二维码识别使用随 APK 打包的 ML Kit 模型，不依赖网络。
+二维码只包含一个随机 UUID 凭证，不包含姓名、时间或位置。二维码识别直接使用 APK 内的 ZXing 解码器，不下载模型、不发送诊断数据，也不依赖网络。
 
 ## 当前阶段与下一步
 

@@ -41,9 +41,18 @@ bash scripts/verify.sh
 It executes:
 
 - `verifyProjectGuardrails`: required governance files and offline manifest policy;
+- `verifyMergedManifestPolicy`: final dependency-merged manifest policy, including hidden network permissions;
 - `testDebugUnitTest`: local JVM tests;
 - `lintDebug`: Android structural/security/accessibility checks;
 - `assembleDebug`: compile and package the installable alpha.
+
+With an emulator or device connected, run the separate device gate:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-device.ps1
+```
+
+It runs `connectedDebugAndroidTest`. This is intentionally separate from the host-only gate so a missing device cannot be mistaken for a passing device test.
 
 Android Lint uses `app/lint-baseline.xml` for known debt and treats every new warning as an error. Fix new warnings. Do not regenerate the baseline just to pass the build.
 

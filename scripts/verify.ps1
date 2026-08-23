@@ -19,7 +19,7 @@ if (-not (Test-Path -LiteralPath $gradleCommand -PathType Leaf)) {
 
 Push-Location $projectRoot
 try {
-    & $gradleCommand --no-daemon --stacktrace verifyProjectGuardrails testDebugUnitTest lintDebug assembleDebug
+    & $gradleCommand --no-daemon --stacktrace verifyProjectGuardrails verifyMergedManifestPolicy testDebugUnitTest lintDebug assembleDebug
     if ($LASTEXITCODE -ne 0) {
         throw "UpLock quality gate failed with exit code $LASTEXITCODE"
     }

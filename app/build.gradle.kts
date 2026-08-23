@@ -68,10 +68,41 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.4.1")
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("com.google.zxing:core:3.5.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
+
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test:core-ktx:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+}
+
+tasks.register("verifyMergedManifestPolicy") {
+    group = "verification"
+    description = "Checks permissions in the final debug manifest after dependency merging."
+    dependsOn("processDebugMainManifest")
+
+    doLast {
+        val mergedManifest = layout.buildDirectory.file(
+            "intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml"
+        ).get().asFile
+        check(mergedManifest.isFile) { "Merged debug manifest was not generated: $mergedManifest" }
+
+        val manifest = mergedManifest.readText()
+        val forbiddenPermissions = listOf(
+            "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE"
+        )
+        val presentPermissions = forbiddenPermissions.filter { it in manifest }
+        check(presentPermissions.isEmpty()) {
+            "Offline policy violation in merged manifest: ${presentPermissions.joinToString()}"
+        }
+        check("android:usesCleartextTraffic=\"true\"" !in manifest) {
+            "Cleartext traffic must never be enabled in the merged manifest."
+        }
+    }
 }

@@ -32,7 +32,7 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 - `alarm/AlarmReceiver.kt`: starts the foreground ringing service when a scheduled broadcast arrives.
 - `alarm/AlarmRingingService.kt`: owns active sound, vibration, foreground notification, and ringing lifecycle.
 - `AlarmRingingActivity.kt`: lock-screen challenge host. Successful credential verification is the normal dismissal boundary.
-- `challenge/`: QR and NFC encoding/decoding. The payload is a random opaque credential, not personal or location data.
+- `challenge/`: QR and NFC encoding/decoding. QR frames are decoded locally with ZXing; no ML telemetry SDK is present. The payload is a random opaque credential, not personal or location data.
 - `ui/`: Compose presentation, onboarding, home/settings, and ringing screens.
 
 ## Critical state flows
@@ -50,8 +50,10 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 2. The receiver starts `AlarmRingingService` as a foreground service.
 3. The service starts sound/vibration and presents the full-screen ringing activity.
 4. QR/NFC parsing produces a candidate credential.
-5. Only an exact match with the stored credential signals verified completion.
-6. Completion stops and releases ringing resources, then schedules the next occurrence.
+5. The Activity authorizer accepts only an exact match and only once.
+6. The Activity passes the candidate credential to the non-exported ringing service.
+7. The service re-reads the persisted credential and independently verifies it before stopping.
+8. Verified completion releases ringing resources, then schedules the next occurrence.
 
 ### Restore
 

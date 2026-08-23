@@ -1,2 +1,1 @@
--keep class com.google.mlkit.** { *; }
--dontwarn com.google.mlkit.**
+# No project-specific keep rules are currently required.

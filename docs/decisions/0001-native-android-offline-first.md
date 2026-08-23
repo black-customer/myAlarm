@@ -9,7 +9,7 @@ Reliable alarms require Android-specific APIs including exact alarms, foreground
 
 ## Decision
 
-Build UpLock as a native Kotlin/Jetpack Compose Android application with a minimum SDK of 26. Store configuration and opaque challenge credentials locally. Do not request `android.permission.INTERNET` or add telemetry/cloud services unless a later explicit product decision supersedes this ADR.
+Build UpLock as a native Kotlin/Jetpack Compose Android application with a minimum SDK of 26. Store configuration and opaque challenge credentials locally. QR recognition must use a local decoder without analytics transport. Do not request `android.permission.INTERNET`/`ACCESS_NETWORK_STATE` or add telemetry/cloud services unless a later explicit product decision supersedes this ADR.
 
 ## Consequences
 
@@ -20,4 +20,4 @@ Build UpLock as a native Kotlin/Jetpack Compose Android application with a minim
 
 ## Verification
 
-`verifyProjectGuardrails` fails if the manifest gains Internet permission or cleartext traffic is enabled. Device testing verifies that QR and NFC flows remain functional offline.
+`verifyProjectGuardrails` checks source policy, and `verifyMergedManifestPolicy` checks the final dependency-merged manifest for Internet/network-state permissions and cleartext traffic. Device testing verifies that QR and NFC flows remain functional offline.

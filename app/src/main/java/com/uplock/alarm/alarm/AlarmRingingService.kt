@@ -20,10 +20,20 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import com.uplock.alarm.AlarmRingingActivity
 import com.uplock.alarm.R
+import com.uplock.alarm.challenge.ChallengeCredential
+import com.uplock.alarm.data.AlarmRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class AlarmRingingService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val repository by lazy { AlarmRepository(applicationContext) }
 
     override fun onCreate() {
         super.onCreate()
@@ -32,8 +42,8 @@ class AlarmRingingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_DISMISS_COMPLETED) {
-            stopSelf()
-            return START_NOT_STICKY
+            verifyDismissal(intent.getStringExtra(EXTRA_CHALLENGE_TOKEN), startId)
+            return if (isRinging()) START_STICKY else START_NOT_STICKY
         }
 
         startForeground(NOTIFICATION_ID, alarmNotification())
@@ -44,6 +54,7 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
         mediaPlayer?.runCatching {
             if (isPlaying) stop()
             release()
@@ -56,6 +67,17 @@ class AlarmRingingService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun verifyDismissal(candidateToken: String?, startId: Int) {
+        serviceScope.launch {
+            val expectedToken = runCatching { repository.config.first().challengeToken }.getOrNull()
+            if (ChallengeCredential.matches(expectedToken, candidateToken) || !isRinging()) {
+                stopSelfResult(startId)
+            }
+        }
+    }
+
+    private fun isRinging(): Boolean = mediaPlayer != null || wakeLock?.isHeld == true
 
     private fun alarmNotification(): Notification {
         val fullScreenIntent = PendingIntent.getActivity(
@@ -144,6 +166,7 @@ class AlarmRingingService : Service() {
     companion object {
         const val ACTION_START = "com.uplock.alarm.action.START"
         const val ACTION_DISMISS_COMPLETED = "com.uplock.alarm.action.DISMISS_COMPLETED"
+        const val EXTRA_CHALLENGE_TOKEN = "com.uplock.alarm.extra.CHALLENGE_TOKEN"
         private const val CHANNEL_ID = "alarm_ringing"
         private const val NOTIFICATION_ID = 7300
     }
