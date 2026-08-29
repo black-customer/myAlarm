@@ -34,13 +34,16 @@ Exit criteria: the complete gate passes from a clean checkout and governance fil
 - Completed: restore edit-flow Back navigation and add NFC hardware onboarding.
 - Completed in code: add a ringing-only Home/Recents exit guard with explicit overlay permission and notification fallback; physical-device acceptance remains open.
 - Completed: establish stable sideload signing, versioned alpha packaging, signer verification, and upgrade documentation.
-- Remaining: add persistence/process-death and verified service-dismissal integration tests.
+- Completed: add `AlarmConfigStore`, `AlarmScheduling`, and `AlarmRestoreCoordinator` boundaries without changing persistent keys or challenge credentials.
+- Completed: add DataStore recreation/legacy corruption, restore action, Activity reconstruction, Service credential/resource lifecycle, stable-signer upgrade, and real AlarmManager → process-death → `START_STICKY` emulator probes.
+- Completed: decide the alpha emergency-recovery boundary in ADR 0006; Android Force stop remains the disclosed last resort and no in-app bypass is added.
+- Completed in code: set `0.2.0-alpha.2` / `versionCode 3` and make distribution fail closed on a checked physical-evidence record; the APK is not released yet.
 - Complete Android 12+ physical-device acceptance for QR and NFC.
 - Test reboot, timezone, overnight idle, battery saver, and exact-alarm permission transitions.
 - Build an OEM matrix starting with the actual devices available to the project owner.
-- Design a deliberate emergency recovery policy that cannot become an easy sleepy bypass.
+- Record the owner-controlled encrypted off-machine signing-key backup.
 
-Exit criteria: all core acceptance cases pass on at least one physical Android 12+ device, with no known challenge bypass.
+Exit criteria: all core acceptance cases pass on at least one physical Android 12+ device, wrong-credential dismissals remain zero, and the only delivered artifact is the evidence-gated signed alpha.2 APK.
 
 ## Phase 3 — Product alpha
 

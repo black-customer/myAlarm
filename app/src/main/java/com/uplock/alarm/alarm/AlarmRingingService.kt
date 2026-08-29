@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 class AlarmRingingService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var vibrationActive = false
+    private var exitGuardVisible = false
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val repository by lazy { AlarmRepository(applicationContext) }
     private lateinit var exitGuardController: AlarmExitGuardController
@@ -40,7 +42,10 @@ class AlarmRingingService : Service() {
     override fun onCreate() {
         super.onCreate()
         AlarmNotificationPolicy.ensureChannel(this)
-        exitGuardController = AlarmExitGuardController(this, ::isRinging)
+        exitGuardController = AlarmExitGuardController(this, ::isRinging) { visible ->
+            exitGuardVisible = visible
+            publishResourceState()
+        }
         ContextCompat.registerReceiver(
             this,
             screenOffReceiver,
@@ -74,6 +79,7 @@ class AlarmRingingService : Service() {
         acquireWakeLock()
         startSound()
         startVibration()
+        publishResourceState()
         return START_STICKY
     }
 
@@ -90,6 +96,7 @@ class AlarmRingingService : Service() {
         stopVibration()
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
+        publishResourceState()
         super.onDestroy()
     }
 
@@ -149,6 +156,7 @@ class AlarmRingingService : Service() {
         } else {
             (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(effect)
         }
+        vibrationActive = true
     }
 
     @Suppress("DEPRECATION")
@@ -158,6 +166,18 @@ class AlarmRingingService : Service() {
         } else {
             (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel()
         }
+        vibrationActive = false
+    }
+
+    private fun publishResourceState() {
+        AlarmRuntimeState.markResources(
+            AlarmResourceState(
+                soundActive = mediaPlayer != null,
+                vibrationActive = vibrationActive,
+                wakeLockHeld = wakeLock?.isHeld == true,
+                exitGuardVisible = exitGuardVisible
+            )
+        )
     }
 
     companion object {

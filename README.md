@@ -57,8 +57,11 @@ powershell -ExecutionPolicy Bypass -File scripts/verify.ps1
 需要生成交付给手机覆盖安装的稳定签名包时，运行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/build-alpha.ps1
+powershell -ExecutionPolicy Bypass -File scripts/build-alpha.ps1 `
+  -PhysicalEvidencePath docs/evidence/<日期>/alpha2-release-gate.md
 ```
+
+`0.2.0-alpha.2` 当前只有 `versionCode 3` 的候选源码；在 Android 12+ 真机 QR 核心验收、设备门禁和升级保留证据全部通过前，构建脚本会拒绝生成 `dist/UpLock-alpha-0.2.0-alpha.2.apk`。当前仍可交付的稳定基线是已生成的 `0.2.0-alpha.1`。
 
 任何人工或 AI 开发都必须先遵守 [AGENTS.md](AGENTS.md)。详细规范见 [开发指南](docs/DEVELOPMENT.md)、[测试策略](docs/TESTING.md)、[架构说明](docs/ARCHITECTURE.md) 和 [贡献规范](CONTRIBUTING.md)。
 
@@ -76,4 +79,4 @@ powershell -ExecutionPolicy Bypass -File scripts/build-alpha.ps1
 
 功能 MVP 已完成，项目正在从“能运行”升级为“可安全长期迭代”。当前工程基线包括根目录开发契约、架构决策记录、一键质量门禁、Lint 新增告警阻断、CI、变更记录和仓库级 QA Skill。
 
-接下来优先完成可靠性 Alpha：在 Android 12+ 真机复验正式闹钟入口和 QR/NFC/锁屏/重启/省电行为，并补齐持久化、进程重建和服务停止集成测试，再考虑多闹钟等新功能。当前证据见 [STATUS](docs/STATUS.md)，完整计划见 [ROADMAP](docs/ROADMAP.md)，现有工程债见 [TECH_DEBT](docs/TECH_DEBT.md)。应用商店工作目前明确延期。
+可靠性 Alpha 的持久化、恢复调度、进程/Activity 重建、服务停止资源和模拟器升级探针已经补齐；下一步是在 Android 12+ 真机复验正式闹钟入口、错误/正确 QR/NFC、锁屏、重启、省电、隔夜和厂商清理行为。通过前不生成 alpha.2 分发包，也不进入多闹钟开发。当前证据见 [STATUS](docs/STATUS.md)，完整计划见 [ROADMAP](docs/ROADMAP.md)，现有工程债见 [TECH_DEBT](docs/TECH_DEBT.md)。应用商店工作目前明确延期。

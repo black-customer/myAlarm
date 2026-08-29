@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ $# -ne 1 ]]; then
+  echo "Usage: scripts/build-alpha.sh <physical-evidence-path>" >&2
+  exit 1
+fi
+
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+evidence_path="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 release_apk="$project_root/app/build/outputs/apk/release/app-release.apk"
+release_metadata="$project_root/app/build/outputs/apk/release/output-metadata.json"
 distribution_directory="$project_root/dist"
-distribution_apk="$distribution_directory/UpLock-alpha-0.2.0-alpha.1.apk"
+distribution_apk="$distribution_directory/UpLock-alpha-0.2.0-alpha.2.apk"
 expected_signer="3c4deeadc1a12fa36c605a6d9bc012ba82b11de5af83695c4925ac4a1a5cab49"
 sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 
@@ -20,8 +27,19 @@ if [[ ! -x "$apk_signer" ]]; then
 fi
 
 cd "$project_root"
+bash scripts/assert-alpha2-evidence.sh "$evidence_path"
 bash scripts/verify.sh
-./gradlew --no-daemon --stacktrace verifyAlphaSigningConfiguration verifyReleaseMergedManifestPolicy assembleRelease
+bash scripts/verify-device.sh
+./gradlew --no-daemon --stacktrace \
+  "-PuplockPhysicalEvidence=$evidence_path" \
+  verifyAlphaSigningConfiguration verifyReleaseMergedManifestPolicy assembleRelease
+
+if [[ ! -f "$release_metadata" ]] ||
+  ! grep -Eq '"versionCode"[[:space:]]*:[[:space:]]*3([,[:space:]]|$)' "$release_metadata" ||
+  ! grep -Eq '"versionName"[[:space:]]*:[[:space:]]*"0\.2\.0-alpha\.2"' "$release_metadata"; then
+  echo "Refusing to publish a release whose metadata is not 0.2.0-alpha.2 (versionCode 3)." >&2
+  exit 1
+fi
 
 signer_output="$($apk_signer verify --print-certs "$release_apk")"
 normalized_signer_output="$(printf '%s' "$signer_output" | tr '[:upper:]' '[:lower:]' | tr -d ':')"

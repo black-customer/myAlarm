@@ -66,6 +66,10 @@ Do not call a feature production-ready based only on compilation, screenshots, o
 
 Every tester build must come from `scripts/build-alpha.ps1` or `scripts/build-alpha.sh`. Record its version code, certificate SHA-256, APK SHA-256, and install result. Before handoff, install a lower-version APK signed by the recorded stable certificate, create local configuration, install the new APK as an update, and confirm both application data and the new package version remain present. A successful clean install does not prove upgrade compatibility.
 
+`scripts/verify-upgrade-emulator.ps1` / `.sh` automate a destructive emulator-only probe using stable-signed internal version-code-2 and version-code-3 debug fixtures. The probe preserves time, weekdays, enabled state, configuration flags, and the exact NFC credential across `adb install -r`. It is intentionally blocked on physical devices and does not replace the owner's non-destructive update of the actual installed alpha.
+
+`scripts/verify-process-restart-emulator.ps1` / `.sh` schedule a real AlarmManager test, wait for the foreground Service, terminate only the debuggable emulator app process, require Android to restart the `START_STICKY` ringing Service, and verify that launching UpLock resumes the challenge Activity. It is also emulator-only; OEM process policy still requires a physical phone.
+
 ## Regression priorities
 
 1. Wrong QR/NFC can never dismiss.
@@ -77,9 +81,9 @@ Every tester build must come from `scripts/build-alpha.ps1` or `scripts/build-al
 
 ## Current baseline
 
-- Twenty-one JVM tests cover core next-trigger behavior, production/test trigger isolation, runtime ringing state, exit-guard eligibility/idempotency, exact credential authorization, one-time completion, and local ZXing QR decoding.
-- Seventeen Android 16 emulator instrumented tests cover installed offline policy/component exposure, exit-guard manifest/readiness policy, alarm-clock delivery and notification entry points, launcher routing, navigation, NFC UI lifecycle, and Back/volume handling.
-- Alarm delivery integration tests cover isolated production/test PendingIntents, alarm notification entry points, AlarmManager test delivery, and launcher-to-challenge routing.
+- Twenty-five JVM tests cover core next-trigger behavior, production/test/restore isolation, runtime ringing/resource state, exit-guard eligibility/idempotency, exact credential authorization, one-time completion, and local ZXing QR decoding.
+- Twenty-three Android 16 emulator instrumented tests cover installed offline policy/component exposure, DataStore recreation/corruption, exit-guard manifest/readiness policy, alarm-clock delivery and notification entry points, launcher reconstruction, navigation, NFC UI lifecycle, Service credential/resource cleanup, and Back/volume handling.
+- Alarm delivery integration tests cover isolated production/test PendingIntents, alarm notification entry points, AlarmManager test delivery, repeated launcher-to-challenge routing, wrong credential persistence, and verified one-time cleanup.
 - Android Lint runs with new warnings as errors; historical warnings are explicit debt.
 - Lint's time-dependent `GradleDependency` freshness check is disabled; pinned upgrades are tracked by Dependabot and TD-006 and must be reviewed as separate changes.
 - The host gate checks the final dependency-merged manifest for Internet/network-state permissions.

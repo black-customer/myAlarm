@@ -10,12 +10,15 @@ UpLock is a single-module native Android application. It is deliberately offline
 Compose UI / Activities
         |
         v
-MainViewModel ----> AlarmScheduler
+MainViewModel ----> AlarmScheduling ----> AlarmScheduler
         |
         v
-AlarmRepository ----> DataStore preferences
+AlarmConfigStore ----> AlarmRepository ----> DataStore preferences
 
 AlarmManager(setAlarmClock) -> AlarmReceiver -> AlarmRingingService
+                                  |                 |
+                                  v                 v
+                        AlarmRestoreCoordinator   resource state
                                                     |
                                   full-screen / heads-up notification
                                   + temporary exit-guard overlay
@@ -32,11 +35,14 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 ## Components
 
 - `data/AlarmConfig.kt`: immutable configuration model, including time, selected weekdays, enabled state, challenge type, and bound credential.
-- `data/AlarmRepository.kt`: local persistence and the source of truth for configuration.
+- `data/AlarmConfigStore.kt`: internal read/save/enable contract used by orchestration and ViewModel tests.
+- `data/AlarmRepository.kt`: production DataStore implementation and the source of truth for configuration; accepts isolated DataStore/token injection without changing production storage.
 - `alarm/AlarmTimeCalculator.kt`: pure calculation of the next eligible trigger.
-- `alarm/AlarmScheduler.kt`: translates persisted configuration into alarm-clock operations; production and test PendingIntents are isolated.
+- `alarm/AlarmScheduling.kt`: internal scheduling/cancellation contract.
+- `alarm/AlarmScheduler.kt`: Android implementation that translates persisted configuration into alarm-clock operations; production and test PendingIntents are isolated.
+- `alarm/AlarmRestoreCoordinator.kt`: Android-free restore decision shared by delivery and system restore receivers; only enabled production alarms are rescheduled.
 - `alarm/AlarmReceiver.kt`: starts the foreground ringing service when a scheduled broadcast arrives.
-- `alarm/AlarmRingingService.kt`: owns active sound, vibration, foreground notification, and ringing lifecycle; exposes process-local ringing state for UI routing only.
+- `alarm/AlarmRingingService.kt`: owns active sound, vibration, wake lock, foreground notification, overlay, and ringing lifecycle; exposes process-local ringing/resource state for UI routing and lifecycle verification only.
 - `alarm/AlarmExitGuardController.kt`: owns the temporary `TYPE_APPLICATION_OVERLAY` shown after a user-initiated Home/Recents exit while ringing. It can only reopen the challenge activity.
 - `AlarmRingingActivity.kt`: lock-screen challenge host. Successful credential verification is the normal dismissal boundary.
 - `challenge/`: QR and NFC encoding/decoding. QR frames are decoded locally with ZXing; no ML telemetry SDK is present. The payload is a random opaque credential, not personal or location data.
@@ -48,7 +54,7 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 
 1. UI emits a user event.
 2. `MainViewModel` validates and persists configuration through `AlarmRepository`.
-3. `AlarmScheduler` cancels stale production pending intents and registers the next occurrence with `setAlarmClock`.
+3. `MainViewModel` calls the `AlarmScheduling` boundary; `AlarmScheduler` cancels stale production pending intents and registers the next occurrence with `setAlarmClock`.
 4. UI renders persisted state and the calculated next trigger.
 
 ### Ring and dismiss
@@ -62,11 +68,11 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 7. The Activity authorizer accepts only an exact match and only once.
 8. The Activity passes the candidate credential to the non-exported ringing service.
 9. The service re-reads the persisted credential and independently verifies it before stopping.
-10. Verified completion releases ringing and overlay resources; production delivery has already scheduled the next occurrence.
+10. Verified completion releases sound, vibration, wake lock, foreground notification, and overlay resources; production delivery has already scheduled the next occurrence.
 
 ### Restore
 
-`RestoreAlarmReceiver` recalculates scheduling after boot, time or timezone changes, package replacement, and exact-alarm permission changes. Restore must read persisted state rather than activity memory.
+`AlarmRestoreCoordinator` applies one rule to production delivery and system restore: a production trigger schedules its next occurrence, a test trigger never does, and boot/time/timezone/package/exact-permission events reschedule only an enabled persisted alarm. Receivers use `goAsync()` and read persisted state rather than Activity memory.
 
 ## Architectural rules
 
@@ -80,8 +86,8 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 ## Current limitations
 
 - One repeating alarm only.
-- No controlled emergency recovery workflow yet.
-- Instrumented coverage exists for the initial alarm delivery and UI routing boundaries; process-death and physical-device coverage remain incomplete.
+- Emergency recovery for this alpha is the deliberately disclosed Android Force stop path; no in-app bypass exists (ADR 0006).
+- DataStore recreation, malformed legacy fields, Activity reconstruction, Service credential/resource lifecycle, and synthetic stable-signer upgrade probes are automated; physical-device process/OEM coverage remains incomplete.
 - Android OEM battery and lock-screen behavior still needs a physical-device matrix.
 - Application overlays cannot prevent force-stop, power-off, uninstall, permission revocation, or every OEM task cleaner.
 

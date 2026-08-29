@@ -23,7 +23,8 @@ import com.uplock.alarm.R
 
 internal class AlarmExitGuardController(
     private val context: Context,
-    private val isRinging: () -> Boolean
+    private val isRinging: () -> Boolean,
+    private val onVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val keyguardManager = context.getSystemService(KeyguardManager::class.java)
@@ -58,6 +59,7 @@ internal class AlarmExitGuardController(
         }
 
         overlayView = view
+        onVisibilityChanged(true)
         systemMessage = Toast.makeText(
             context,
             R.string.exit_guard_system_message,
@@ -79,6 +81,7 @@ internal class AlarmExitGuardController(
         }
         overlayView = null
         session.end()
+        onVisibilityChanged(false)
     }
 
     fun release() = hide()

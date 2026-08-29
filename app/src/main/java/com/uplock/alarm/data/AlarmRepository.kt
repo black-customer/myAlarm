@@ -1,6 +1,8 @@
 package com.uplock.alarm.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -12,7 +14,12 @@ import java.util.UUID
 
 private val Context.alarmDataStore by preferencesDataStore(name = "alarm_settings")
 
-class AlarmRepository(private val context: Context) {
+internal class AlarmRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val tokenFactory: () -> String = ::newChallengeToken
+) : AlarmConfigStore {
+    constructor(context: Context) : this(context.alarmDataStore)
+
     private object Keys {
         val hour = intPreferencesKey("hour")
         val minute = intPreferencesKey("minute")
@@ -25,31 +32,36 @@ class AlarmRepository(private val context: Context) {
         val configured = booleanPreferencesKey("configured")
     }
 
-    val config: Flow<AlarmConfig> = context.alarmDataStore.data.map { prefs ->
+    override val config: Flow<AlarmConfig> = dataStore.data.map { prefs ->
+        val defaults = AlarmConfig()
         AlarmConfig(
-            hour = prefs[Keys.hour] ?: 7,
-            minute = prefs[Keys.minute] ?: 30,
-            enabled = prefs[Keys.enabled] ?: false,
-            days = prefs[Keys.days]
+            hour = prefs.safeValue(Keys.hour)?.takeIf { it in 0..23 } ?: defaults.hour,
+            minute = prefs.safeValue(Keys.minute)?.takeIf { it in 0..59 } ?: defaults.minute,
+            enabled = prefs.safeValue(Keys.enabled) ?: false,
+            days = prefs.safeValue(Keys.days)
                 ?.split(',')
                 ?.mapNotNull(String::toIntOrNull)
                 ?.filter { it in 1..7 }
                 ?.toSet()
                 ?.takeIf { it.isNotEmpty() }
-                ?: AlarmConfig().days,
+                ?: defaults.days,
             challengeType = runCatching {
-                ChallengeType.valueOf(prefs[Keys.challengeType] ?: ChallengeType.QR.name)
+                ChallengeType.valueOf(
+                    prefs.safeValue(Keys.challengeType) ?: defaults.challengeType.name
+                )
             }.getOrDefault(ChallengeType.QR),
-            challengeToken = prefs[Keys.challengeToken] ?: "",
-            challengeLabel = prefs[Keys.challengeLabel] ?: "洗手台",
-            challengeReady = prefs[Keys.challengeReady] ?: false,
-            configured = prefs[Keys.configured] ?: false
+            challengeToken = prefs.safeValue(Keys.challengeToken) ?: "",
+            challengeLabel = prefs.safeValue(Keys.challengeLabel)
+                ?.takeIf(String::isNotBlank)
+                ?: defaults.challengeLabel,
+            challengeReady = prefs.safeValue(Keys.challengeReady) ?: false,
+            configured = prefs.safeValue(Keys.configured) ?: false
         )
     }
 
-    suspend fun save(config: AlarmConfig) {
-        val token = config.challengeToken.ifBlank { newChallengeToken() }
-        context.alarmDataStore.edit { prefs ->
+    override suspend fun save(config: AlarmConfig) {
+        val token = config.challengeToken.ifBlank(tokenFactory)
+        dataStore.edit { prefs ->
             prefs[Keys.hour] = config.hour
             prefs[Keys.minute] = config.minute
             prefs[Keys.enabled] = config.enabled
@@ -62,11 +74,14 @@ class AlarmRepository(private val context: Context) {
         }
     }
 
-    suspend fun setEnabled(enabled: Boolean) {
-        context.alarmDataStore.edit { it[Keys.enabled] = enabled }
+    override suspend fun setEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.enabled] = enabled }
     }
 
     companion object {
         fun newChallengeToken(): String = "uplock:${UUID.randomUUID()}"
     }
 }
+
+private inline fun <reified T> Preferences.safeValue(key: Preferences.Key<T>): T? =
+    asMap()[key] as? T

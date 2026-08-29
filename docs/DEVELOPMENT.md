@@ -26,7 +26,7 @@ On macOS/Linux:
 
 The debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`. It is for local development only and must not be distributed to testers.
 
-For a versioned, stable-signature sideload package, configure ignored `keystore.properties` from the example and run `scripts/build-alpha.ps1` or `scripts/build-alpha.sh`. The verified delivery APK is created under ignored `dist/`; see `docs/SIGNING.md`.
+For a versioned, stable-signature sideload package, configure ignored `keystore.properties` from the example and run `scripts/build-alpha.ps1` or `scripts/build-alpha.sh` with a completed physical evidence record. The verified delivery APK is created under ignored `dist/`; see `docs/SIGNING.md`. A blocked or missing evidence record must stop packaging before an alpha.2 artifact is created.
 
 ## Required verification
 
@@ -55,6 +55,20 @@ powershell -ExecutionPolicy Bypass -File scripts/verify-device.ps1
 ```
 
 It runs `connectedDebugAndroidTest`. This is intentionally separate from the host-only gate so a missing device cannot be mistaken for a passing device test.
+
+For the destructive emulator-only stable-signer data-retention probe:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-upgrade-emulator.ps1 -DeviceSerial emulator-5554
+```
+
+For an emulator-only process-death/`START_STICKY` probe:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify-process-restart-emulator.ps1 -DeviceSerial emulator-5554
+```
+
+Both scripts refuse physical devices. Updating the owner's real installation is a separate, non-destructive manual acceptance case and must start with `adb install -r`, never an uninstall.
 
 Android Lint uses `app/lint-baseline.xml` for known debt and treats every new warning as an error. Fix new warnings. Do not regenerate the baseline just to pass the build.
 

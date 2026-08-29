@@ -18,6 +18,13 @@ val missingAlphaSigningProperties = alphaSigningPropertyNames.filter {
 }
 val alphaSigningConfigured = alphaSigningPropertiesFile.isFile &&
     missingAlphaSigningProperties.isEmpty()
+val uplockVersionCode = providers.gradleProperty("uplockVersionCode")
+    .orNull
+    ?.toIntOrNull()
+    ?: 3
+val uplockVersionName = providers.gradleProperty("uplockVersionName")
+    .orNull
+    ?: "0.2.0-alpha.2"
 
 android {
     namespace = "com.uplock.alarm"
@@ -28,10 +35,12 @@ android {
         applicationId = "com.uplock.alarm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-alpha.1"
+        versionCode = uplockVersionCode
+        versionName = uplockVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["notAnnotation"] =
+            "com.uplock.alarm.GuardedDeviceProbe"
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -105,8 +114,54 @@ val verifyAlphaSigningConfiguration by tasks.registering {
     }
 }
 
-tasks.matching { it.name == "packageRelease" || it.name == "assembleRelease" }.configureEach {
-    dependsOn(verifyAlphaSigningConfiguration)
+val verifyAlphaReleaseEvidence by tasks.registering {
+    group = "verification"
+    description = "Fails alpha.2 release packaging unless checked physical acceptance evidence passes."
+
+    doLast {
+        val evidenceProperty = providers.gradleProperty("uplockPhysicalEvidence").orNull
+        check(!evidenceProperty.isNullOrBlank()) {
+            "Release packaging requires -PuplockPhysicalEvidence=<docs/evidence/.../alpha2-release-gate.md>."
+        }
+        val evidenceRoot = rootProject.file("docs/evidence").canonicalFile.toPath()
+        val evidenceFile = rootProject.file(evidenceProperty).canonicalFile
+        check(evidenceFile.toPath().startsWith(evidenceRoot) && evidenceFile.isFile) {
+            "Release evidence must be an existing checked record under docs/evidence/: $evidenceFile"
+        }
+        val lines = evidenceFile.readLines().map(String::trim).toSet()
+        val requiredLines = setOf(
+            "Release gate: PASS",
+            "Version code: 3",
+            "Signer SHA-256: 3C:4D:EE:AD:C1:A1:2F:A3:6C:60:5A:6D:9B:C0:12:BA:82:B1:1D:E5:AF:83:69:5C:49:25:AC:4A:1A:5C:AB:49",
+            "Host quality gate: PASS",
+            "Device test gate: PASS",
+            "Android 16 emulator regression: PASS",
+            "Android 12+ physical QR core: PASS",
+            "In-place upgrade retention: PASS",
+            "Invalid credential dismissals: 0"
+        )
+        check(lines.containsAll(requiredLines)) {
+            "Alpha.2 release evidence is incomplete or not passing: $evidenceFile"
+        }
+        check("NFC acceptance: PASS" in lines || "NFC acceptance: NOT COMPLETED" in lines) {
+            "NFC acceptance must be explicitly PASS or NOT COMPLETED."
+        }
+        for (label in listOf("Physical device:", "Android version:")) {
+            val value = lines.firstOrNull { it.startsWith(label) }
+                ?.substringAfter(label)
+                ?.trim()
+                .orEmpty()
+            check(value.isNotBlank() && value.uppercase() !in setOf("NOT RUN", "TBD", "NONE")) {
+                "Alpha.2 release evidence must name $label"
+            }
+        }
+    }
+}
+
+tasks.matching {
+    it.name == "packageRelease" || it.name == "assembleRelease" || it.name == "bundleRelease"
+}.configureEach {
+    dependsOn(verifyAlphaSigningConfiguration, verifyAlphaReleaseEvidence)
 }
 
 dependencies {

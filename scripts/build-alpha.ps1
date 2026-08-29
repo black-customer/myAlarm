@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
-    [string]$GradleExecutable
+    [string]$GradleExecutable,
+    [Parameter(Mandatory = $true)]
+    [string]$PhysicalEvidencePath
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,9 +15,13 @@ else {
     $GradleExecutable
 }
 $verifyScript = Join-Path $PSScriptRoot "verify.ps1"
+$verifyDeviceScript = Join-Path $PSScriptRoot "verify-device.ps1"
+$evidenceGateScript = Join-Path $PSScriptRoot "assert-alpha2-evidence.ps1"
+$resolvedPhysicalEvidence = (Resolve-Path -LiteralPath $PhysicalEvidencePath).Path
 $releaseApk = Join-Path $projectRoot "app\build\outputs\apk\release\app-release.apk"
+$releaseMetadata = Join-Path $projectRoot "app\build\outputs\apk\release\output-metadata.json"
 $distributionDirectory = Join-Path $projectRoot "dist"
-$distributionApk = Join-Path $distributionDirectory "UpLock-alpha-0.2.0-alpha.1.apk"
+$distributionApk = Join-Path $distributionDirectory "UpLock-alpha-0.2.0-alpha.2.apk"
 $expectedSigner = "3c4deeadc1a12fa36c605a6d9bc012ba82b11de5af83695c4925ac4a1a5cab49"
 $sdkRoot = if (-not [string]::IsNullOrWhiteSpace($env:ANDROID_SDK_ROOT)) {
     $env:ANDROID_SDK_ROOT
@@ -37,13 +43,25 @@ if (-not (Test-Path -LiteralPath $apkSigner -PathType Leaf)) {
 
 Push-Location $projectRoot
 try {
+    & $evidenceGateScript -EvidencePath $resolvedPhysicalEvidence
     & $verifyScript -GradleExecutable $gradleCommand
-    & $gradleCommand --no-daemon --stacktrace verifyAlphaSigningConfiguration verifyReleaseMergedManifestPolicy assembleRelease
+    & $verifyDeviceScript -GradleExecutable $gradleCommand
+    & $gradleCommand --no-daemon --stacktrace `
+        "-PuplockPhysicalEvidence=$resolvedPhysicalEvidence" `
+        verifyAlphaSigningConfiguration verifyReleaseMergedManifestPolicy assembleRelease
     if ($LASTEXITCODE -ne 0) {
         throw "UpLock alpha assembly failed with exit code $LASTEXITCODE"
     }
     if (-not (Test-Path -LiteralPath $releaseApk -PathType Leaf)) {
         throw "Signed release APK was not generated at $releaseApk"
+    }
+    if (-not (Test-Path -LiteralPath $releaseMetadata -PathType Leaf)) {
+        throw "Release metadata was not generated at $releaseMetadata"
+    }
+    $metadata = Get-Content -LiteralPath $releaseMetadata -Raw | ConvertFrom-Json
+    $element = @($metadata.elements)[0]
+    if ($element.versionCode -ne 3 -or $element.versionName -ne "0.2.0-alpha.2") {
+        throw "Refusing to publish unexpected release identity: $($element.versionName) ($($element.versionCode))."
     }
 
     $signerOutput = @(& $apkSigner verify --print-certs $releaseApk 2>&1)

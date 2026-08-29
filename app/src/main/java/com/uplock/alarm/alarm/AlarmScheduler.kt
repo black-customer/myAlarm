@@ -8,13 +8,13 @@ import android.os.Build
 import com.uplock.alarm.MainActivity
 import com.uplock.alarm.data.AlarmConfig
 
-class AlarmScheduler(private val context: Context) {
+internal class AlarmScheduler(private val context: Context) : AlarmScheduling {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
-    fun canScheduleExact(): Boolean =
+    override fun canScheduleExact(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
-    fun schedule(config: AlarmConfig): Boolean {
+    override fun schedule(config: AlarmConfig): Boolean {
         cancel()
         val trigger = AlarmTimeCalculator.nextTrigger(config) ?: return false
         if (!canScheduleExact()) return false
@@ -23,7 +23,7 @@ class AlarmScheduler(private val context: Context) {
         return true
     }
 
-    fun scheduleTest(delayMillis: Long = TEST_DELAY_MILLIS): Long? {
+    override fun scheduleTest(delayMillis: Long): Long? {
         require(delayMillis > 0) { "Test delay must be positive" }
         if (!canScheduleExact()) return null
         val triggerAtMillis = System.currentTimeMillis() + delayMillis
@@ -31,11 +31,11 @@ class AlarmScheduler(private val context: Context) {
         return triggerAtMillis
     }
 
-    fun cancel() {
+    override fun cancel() {
         alarmManager.cancel(alarmPendingIntent(AlarmTriggerKind.SCHEDULED))
     }
 
-    fun cancelTest() {
+    override fun cancelTest() {
         alarmManager.cancel(alarmPendingIntent(AlarmTriggerKind.TEST))
     }
 
@@ -65,6 +65,5 @@ class AlarmScheduler(private val context: Context) {
 
     private companion object {
         const val SHOW_ALARM_REQUEST_CODE = 7304
-        const val TEST_DELAY_MILLIS = 60_000L
     }
 }

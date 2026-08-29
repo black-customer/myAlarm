@@ -20,3 +20,12 @@ Create the next numbered file from this shape:
 ```
 
 Add an ADR for changes to offline/network policy, storage format, architecture boundaries, background execution, scheduling strategy, exported components, or dismissal/recovery policy.
+
+Current decisions:
+
+- `0001`: native Android and offline-first scope.
+- `0002`: exact challenge-gated dismissal.
+- `0003`: ringing-only application-overlay exit guard.
+- `0004`: stable sideload signing certificate.
+- `0005`: internal persistence/scheduling/restore test boundaries.
+- `0006`: system Force stop remains the reliability-alpha emergency recovery action.

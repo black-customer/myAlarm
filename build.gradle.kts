@@ -23,6 +23,12 @@ tasks.register("verifyProjectGuardrails") {
             "scripts/verify-device.sh",
             "scripts/build-alpha.ps1",
             "scripts/build-alpha.sh",
+            "scripts/assert-alpha2-evidence.ps1",
+            "scripts/assert-alpha2-evidence.sh",
+            "scripts/verify-upgrade-emulator.ps1",
+            "scripts/verify-upgrade-emulator.sh",
+            "scripts/verify-process-restart-emulator.ps1",
+            "scripts/verify-process-restart-emulator.sh",
             "keystore.properties.example",
             ".agents/skills/uplock-android-qa/SKILL.md"
         )

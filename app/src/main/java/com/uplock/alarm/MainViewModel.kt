@@ -4,15 +4,17 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.uplock.alarm.alarm.AlarmScheduler
+import com.uplock.alarm.alarm.AlarmScheduling
 import com.uplock.alarm.data.AlarmConfig
+import com.uplock.alarm.data.AlarmConfigStore
 import com.uplock.alarm.data.AlarmRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = AlarmRepository(application)
-    private val scheduler = AlarmScheduler(application)
+    private val repository: AlarmConfigStore = AlarmRepository(application)
+    private val scheduler: AlarmScheduling = AlarmScheduler(application)
 
     val config = repository.config.stateIn(
         scope = viewModelScope,
