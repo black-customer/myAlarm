@@ -69,6 +69,7 @@ internal fun HomeScreen(
     onRequestNotifications: () -> Unit,
     onRequestCamera: () -> Unit,
     onRequestFullScreen: () -> Unit,
+    onRequestExitGuard: () -> Unit,
     onOpenNfc: () -> Unit,
     onPreviewAlarm: () -> Unit,
     onScheduleRealTest: () -> Unit
@@ -80,7 +81,8 @@ internal fun HomeScreen(
         ChallengeType.QR -> readiness.camera
         ChallengeType.NFC -> readiness.nfcAvailable && readiness.nfcEnabled
     }
-    val allReady = readiness.exactAlarm && readiness.notifications && readiness.fullScreen && challengeReady
+    val allReady = readiness.exactAlarm && readiness.notifications && readiness.fullScreen &&
+        readiness.exitGuardReady && challengeReady
 
     Column(
         modifier = Modifier
@@ -179,9 +181,22 @@ internal fun HomeScreen(
                 onRequestNotifications = onRequestNotifications,
                 onRequestCamera = onRequestCamera,
                 onRequestFullScreen = onRequestFullScreen,
+                onRequestExitGuard = onRequestExitGuard,
                 onOpenNfc = onOpenNfc
             )
         }
+
+        Text(
+            if (readiness.exitGuardReady) {
+                "防退出保护已开启：响铃时离开应用会自动返回停止任务。"
+            } else {
+                "防退出保护未开启，响铃时仍可能离开停止页。"
+            },
+            color = if (readiness.exitGuardReady) Success else Wake,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        )
 
         Button(
             onClick = onEdit,

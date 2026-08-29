@@ -26,6 +26,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.uplock.alarm.alarm.AlarmNotificationPolicy
+import com.uplock.alarm.alarm.AlarmExitGuardPermission
 import com.uplock.alarm.alarm.AlarmRingingService
 import com.uplock.alarm.alarm.AlarmRuntimeState
 import com.uplock.alarm.alarm.AlarmScheduler
@@ -66,15 +67,14 @@ class MainActivity : ComponentActivity() {
                     config = config,
                     readiness = readiness,
                     onSave = viewModel::save,
-                    onToggle = { enabled ->
-                        if (enabled && !readiness.exactAlarm) requestExactAlarm() else viewModel.setEnabled(enabled)
-                    },
+                    onToggle = ::setAlarmEnabled,
                     onShareQr = ::shareQr,
                     onWriteNfc = ::beginNfcWrite,
                     onRequestExactAlarm = ::requestExactAlarm,
                     onRequestNotifications = ::requestNotifications,
                     onRequestCamera = ::requestCamera,
                     onRequestFullScreen = ::requestFullScreenPermission,
+                    onRequestExitGuard = ::requestExitGuardPermission,
                     onOpenNfc = ::openNfcSettings,
                     onPreviewAlarm = ::startPreviewAlarm,
                     onScheduleRealTest = ::scheduleRealAlarmTest
@@ -115,9 +115,18 @@ class MainActivity : ComponentActivity() {
             notifications = AlarmNotificationPolicy.areAlertsReady(this),
             camera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
             fullScreen = AlarmNotificationPolicy.canUseFullScreenIntent(this),
+            exitGuardReady = AlarmExitGuardPermission.isGranted(this),
             nfcAvailable = adapter != null,
             nfcEnabled = adapter?.isEnabled == true
         )
+    }
+
+    private fun setAlarmEnabled(enabled: Boolean) {
+        when {
+            enabled && !readiness.exitGuardReady -> requestExitGuardPermission()
+            enabled && !readiness.exactAlarm -> requestExactAlarm()
+            else -> viewModel.setEnabled(enabled)
+        }
     }
 
     private fun requestExactAlarm() {
@@ -166,6 +175,14 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }.onFailure { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply { putExtra(Settings.EXTRA_APP_PACKAGE, packageName) }) }
+        }
+    }
+
+    private fun requestExitGuardPermission() {
+        runCatching {
+            startActivity(AlarmExitGuardPermission.settingsIntent(this))
+        }.onFailure {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
         }
     }
 
@@ -258,6 +275,7 @@ class MainActivity : ComponentActivity() {
             notifications = false,
             camera = false,
             fullScreen = false,
+            exitGuardReady = false,
             nfcAvailable = false,
             nfcEnabled = false
         )

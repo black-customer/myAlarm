@@ -32,6 +32,7 @@ class AlarmRingingScreenTest {
                         challengeToken = token
                     ),
                     hasCameraPermission = false,
+                    exitGuardReady = true,
                     onRequestCamera = {},
                     onChallengeCompleted = {},
                     onNfcListening = { enabled, candidate ->
@@ -42,7 +43,34 @@ class AlarmRingingScreenTest {
         }
 
         composeRule.onNodeWithText("把手机贴近绑定的 NFC 标签").assertIsDisplayed()
-        composeRule.onNodeWithText("返回键和电源键不会停止响铃").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "返回、音量或离开应用都不会停止；系统会带你回到任务页"
+        ).assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(token, listeningToken) }
+    }
+
+    @Test
+    fun missingExitGuardPermissionShowsNotificationFallbackHonestly() {
+        composeRule.setContent {
+            UpLockTheme(darkAlarmScreen = true) {
+                AlarmRingingScreen(
+                    config = AlarmConfig(
+                        configured = true,
+                        challengeReady = true,
+                        challengeType = ChallengeType.NFC,
+                        challengeToken = "uplock:nfc-test"
+                    ),
+                    hasCameraPermission = false,
+                    exitGuardReady = false,
+                    onRequestCamera = {},
+                    onChallengeCompleted = {},
+                    onNfcListening = { _, _ -> }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(
+            "返回和音量不会停止；离开后请从持续通知返回"
+        ).assertIsDisplayed()
     }
 }

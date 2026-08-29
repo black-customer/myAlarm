@@ -58,6 +58,7 @@ internal fun SetupFlow(
     onRequestNotifications: () -> Unit,
     onRequestCamera: () -> Unit,
     onRequestFullScreen: () -> Unit,
+    onRequestExitGuard: () -> Unit,
     onOpenNfc: () -> Unit
 ) {
     var step by rememberSaveable { mutableIntStateOf(initialStep) }
@@ -132,7 +133,7 @@ internal fun SetupFlow(
 
             2 -> {
                 Text("最后，允许它准时叫醒你", style = MaterialTheme.typography.headlineLarge)
-                Text("Android 会分别管理准点响铃、锁屏显示和相机权限。", color = Muted)
+                Text("Android 会分别管理准点响铃、锁屏显示、相机和防退出权限。", color = Muted)
                 Spacer(Modifier.height(24.dp))
                 ReadinessCard(
                     config = draft,
@@ -141,6 +142,7 @@ internal fun SetupFlow(
                     onRequestNotifications = onRequestNotifications,
                     onRequestCamera = onRequestCamera,
                     onRequestFullScreen = onRequestFullScreen,
+                    onRequestExitGuard = onRequestExitGuard,
                     onOpenNfc = onOpenNfc
                 )
                 Spacer(Modifier.height(16.dp))
@@ -165,6 +167,7 @@ internal fun SetupFlow(
                 0 -> draft.days.isNotEmpty()
                 1 -> draft.challengeReady
                 else -> readiness.exactAlarm && readiness.notifications && readiness.fullScreen &&
+                    readiness.exitGuardReady &&
                     when (draft.challengeType) {
                         ChallengeType.QR -> readiness.camera
                         ChallengeType.NFC -> readiness.nfcAvailable && readiness.nfcEnabled

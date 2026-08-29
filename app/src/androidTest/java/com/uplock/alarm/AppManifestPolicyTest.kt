@@ -4,10 +4,15 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.uplock.alarm.alarm.AlarmRingingService
+import com.uplock.alarm.alarm.AlarmExitGuardPermission
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -26,6 +31,9 @@ class AppManifestPolicyTest {
         assertFalse(
             packageInfo.requestedPermissions.orEmpty().contains(Manifest.permission.ACCESS_NETWORK_STATE)
         )
+        assertTrue(
+            packageInfo.requestedPermissions.orEmpty().contains(Manifest.permission.SYSTEM_ALERT_WINDOW)
+        )
     }
 
     @Test
@@ -41,5 +49,14 @@ class AppManifestPolicyTest {
 
         assertFalse(service.exported)
         assertFalse(activity.exported)
+        assertFalse(service.flags and ServiceInfo.FLAG_STOP_WITH_TASK != 0)
+    }
+
+    @Test
+    fun exitGuardUsesPackageScopedSpecialAccessSettings() {
+        val intent = AlarmExitGuardPermission.settingsIntent(context)
+
+        assertEquals(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, intent.action)
+        assertEquals("package:${context.packageName}", intent.dataString)
     }
 }

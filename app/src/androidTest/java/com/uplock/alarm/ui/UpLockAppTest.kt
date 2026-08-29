@@ -1,6 +1,7 @@
 package com.uplock.alarm.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -24,12 +25,15 @@ class UpLockAppTest {
         notifications = true,
         camera = true,
         fullScreen = true,
+        exitGuardReady = true,
         nfcAvailable = true,
         nfcEnabled = true
     )
 
     private fun showApp(
         config: AlarmConfig,
+        readiness: SystemReadiness = this.readiness,
+        onRequestExitGuard: () -> Unit = {},
         onPreviewAlarm: () -> Unit = {},
         onScheduleRealTest: () -> Unit = {}
     ) {
@@ -46,6 +50,7 @@ class UpLockAppTest {
                     onRequestNotifications = {},
                     onRequestCamera = {},
                     onRequestFullScreen = {},
+                    onRequestExitGuard = onRequestExitGuard,
                     onOpenNfc = {},
                     onPreviewAlarm = onPreviewAlarm,
                     onScheduleRealTest = onScheduleRealTest
@@ -117,6 +122,23 @@ class UpLockAppTest {
             assertEquals(1, previewCount)
             assertEquals(1, realTestCount)
         }
+    }
+
+    @Test
+    fun missingExitGuardPermissionShowsDegradedStateAndBlocksRealTest() {
+        var requestCount = 0
+        showApp(
+            config = configuredConfig(),
+            readiness = readiness.copy(exitGuardReady = false),
+            onRequestExitGuard = { requestCount++ }
+        )
+
+        composeRule.onNodeWithText(
+            "防退出保护未开启，响铃时仍可能离开停止页。"
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText("1 分钟后真实测试").assertIsNotEnabled()
+        composeRule.onNodeWithText("防退出保护").performClick()
+        composeRule.runOnIdle { assertEquals(1, requestCount) }
     }
 
     @Test

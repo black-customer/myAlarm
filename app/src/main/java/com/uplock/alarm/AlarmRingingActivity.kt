@@ -17,6 +17,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.uplock.alarm.alarm.AlarmRingingService
+import com.uplock.alarm.alarm.AlarmExitGuardPermission
+import com.uplock.alarm.alarm.AlarmRuntimeState
 import com.uplock.alarm.challenge.ChallengeCompletionAuthorizer
 import com.uplock.alarm.challenge.NfcChallenge
 import com.uplock.alarm.data.AlarmRepository
@@ -31,10 +33,15 @@ class AlarmRingingActivity : ComponentActivity() {
     private val completionAuthorizer = ChallengeCompletionAuthorizer()
     private var expectedNfcToken: String? = null
     private var nfcReaderActive = false
+    private var challengeCompleted = false
+    private var exitGuardSuppressed = false
 
     private val cameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { recreate() }
+    ) {
+        exitGuardSuppressed = false
+        recreate()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,7 +68,11 @@ class AlarmRingingActivity : ComponentActivity() {
                         this,
                         Manifest.permission.CAMERA
                     ) == PackageManager.PERMISSION_GRANTED,
-                    onRequestCamera = { cameraPermission.launch(Manifest.permission.CAMERA) },
+                    exitGuardReady = AlarmExitGuardPermission.isGranted(this),
+                    onRequestCamera = {
+                        exitGuardSuppressed = true
+                        cameraPermission.launch(Manifest.permission.CAMERA)
+                    },
                     onChallengeCompleted = { candidateToken ->
                         completeChallenge(config?.challengeToken, candidateToken)
                     },
@@ -76,6 +87,26 @@ class AlarmRingingActivity : ComponentActivity() {
     override fun onPause() {
         disableNfcReader(clearExpectedToken = false)
         super.onPause()
+        requestExitGuardIfNeeded()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        requestExitGuardIfNeeded()
+    }
+
+    private fun requestExitGuardIfNeeded() {
+        if (
+            AlarmRuntimeState.ringing.value &&
+            !challengeCompleted &&
+            !exitGuardSuppressed &&
+            !isChangingConfigurations
+        ) {
+            startService(
+                Intent(this, AlarmRingingService::class.java)
+                .setAction(AlarmRingingService.ACTION_SHOW_EXIT_GUARD)
+            )
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
@@ -92,6 +123,12 @@ class AlarmRingingActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (AlarmRuntimeState.ringing.value) {
+            startService(
+                Intent(this, AlarmRingingService::class.java)
+                    .setAction(AlarmRingingService.ACTION_HIDE_EXIT_GUARD)
+            )
+        }
         expectedNfcToken?.let(::enableNfcReader)
     }
 
@@ -124,6 +161,7 @@ class AlarmRingingActivity : ComponentActivity() {
 
     private fun completeChallenge(expectedToken: String?, candidateToken: String?) {
         if (!completionAuthorizer.tryAuthorize(expectedToken, candidateToken)) return
+        challengeCompleted = true
         disableNfcReader()
         startService(
             Intent(this, AlarmRingingService::class.java)

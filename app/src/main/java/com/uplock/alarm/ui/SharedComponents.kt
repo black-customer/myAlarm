@@ -60,6 +60,7 @@ internal fun ReadinessCard(
     onRequestNotifications: () -> Unit,
     onRequestCamera: () -> Unit,
     onRequestFullScreen: () -> Unit,
+    onRequestExitGuard: () -> Unit,
     onOpenNfc: () -> Unit
 ) {
     Surface(shape = RoundedCornerShape(24.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
@@ -68,6 +69,17 @@ internal fun ReadinessCard(
             PermissionRow("准点响铃", readiness.exactAlarm, onRequestExactAlarm)
             PermissionRow("通知与声音", readiness.notifications, onRequestNotifications)
             PermissionRow("锁屏全屏显示", readiness.fullScreen, onRequestFullScreen)
+            PermissionRow("防退出保护", readiness.exitGuardReady, onRequestExitGuard)
+            Text(
+                if (readiness.exitGuardReady) {
+                    "响铃时离开应用会自动返回停止任务"
+                } else {
+                    "未开启时，响铃期间仍可能离开停止页"
+                },
+                color = if (readiness.exitGuardReady) Success else Wake,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(start = 36.dp, bottom = 5.dp)
+            )
             if (config.challengeType == ChallengeType.QR) {
                 PermissionRow("相机扫码", readiness.camera, onRequestCamera)
             } else {

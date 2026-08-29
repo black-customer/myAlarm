@@ -1,8 +1,10 @@
 package com.uplock.alarm.alarm
 
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -13,6 +15,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import com.uplock.alarm.challenge.ChallengeCredential
 import com.uplock.alarm.data.AlarmRepository
 import kotlinx.coroutines.CoroutineScope
@@ -27,16 +30,43 @@ class AlarmRingingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val repository by lazy { AlarmRepository(applicationContext) }
+    private lateinit var exitGuardController: AlarmExitGuardController
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) exitGuardController.hide()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         AlarmNotificationPolicy.ensureChannel(this)
+        exitGuardController = AlarmExitGuardController(this, ::isRinging)
+        ContextCompat.registerReceiver(
+            this,
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_DISMISS_COMPLETED) {
-            verifyDismissal(intent.getStringExtra(EXTRA_CHALLENGE_TOKEN), startId)
-            return if (isRinging()) START_STICKY else START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_DISMISS_COMPLETED -> {
+                verifyDismissal(intent.getStringExtra(EXTRA_CHALLENGE_TOKEN), startId)
+                return if (isRinging()) START_STICKY else START_NOT_STICKY
+            }
+
+            ACTION_SHOW_EXIT_GUARD -> {
+                exitGuardController.show()
+                if (!isRinging()) stopSelfResult(startId)
+                return if (isRinging()) START_STICKY else START_NOT_STICKY
+            }
+
+            ACTION_HIDE_EXIT_GUARD -> {
+                exitGuardController.hide()
+                if (!isRinging()) stopSelfResult(startId)
+                return if (isRinging()) START_STICKY else START_NOT_STICKY
+            }
         }
 
         startForeground(NOTIFICATION_ID, AlarmNotificationFactory.create(this))
@@ -48,6 +78,8 @@ class AlarmRingingService : Service() {
     }
 
     override fun onDestroy() {
+        exitGuardController.release()
+        runCatching { unregisterReceiver(screenOffReceiver) }
         AlarmRuntimeState.markRinging(false)
         serviceScope.cancel()
         mediaPlayer?.runCatching {
@@ -63,10 +95,16 @@ class AlarmRingingService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (isRinging()) exitGuardController.show()
+        super.onTaskRemoved(rootIntent)
+    }
+
     private fun verifyDismissal(candidateToken: String?, startId: Int) {
         serviceScope.launch {
             val expectedToken = runCatching { repository.config.first().challengeToken }.getOrNull()
             if (ChallengeCredential.matches(expectedToken, candidateToken)) {
+                exitGuardController.hide()
                 AlarmRuntimeState.markRinging(false)
                 stopSelfResult(startId)
             } else if (!isRinging()) {
@@ -125,6 +163,8 @@ class AlarmRingingService : Service() {
     companion object {
         const val ACTION_START = "com.uplock.alarm.action.START"
         const val ACTION_DISMISS_COMPLETED = "com.uplock.alarm.action.DISMISS_COMPLETED"
+        const val ACTION_SHOW_EXIT_GUARD = "com.uplock.alarm.action.SHOW_EXIT_GUARD"
+        const val ACTION_HIDE_EXIT_GUARD = "com.uplock.alarm.action.HIDE_EXIT_GUARD"
         const val EXTRA_CHALLENGE_TOKEN = "com.uplock.alarm.extra.CHALLENGE_TOKEN"
         private const val NOTIFICATION_ID = AlarmNotificationPolicy.NOTIFICATION_ID
     }

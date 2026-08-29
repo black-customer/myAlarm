@@ -6,4 +6,12 @@
     <string name="alarm_notification_title">闹钟正在响铃</string>
     <string name="alarm_notification_body">点击打开停止任务，完成扫码或碰 NFC 后才能停止</string>
     <string name="alarm_notification_action">打开停止页</string>
+    <string name="exit_guard_title">闹钟还在响</string>
+    <string name="exit_guard_body">完成二维码或 NFC 任务后才能结束</string>
+    <string name="exit_guard_tap">点任意位置立即返回</string>
+    <string name="exit_guard_countdown_two">2 秒后自动返回停止任务</string>
+    <string name="exit_guard_countdown_one">1 秒后自动返回停止任务</string>
+    <string name="exit_guard_return_blocked">自动返回被系统拦截，请点击这里重试</string>
+    <string name="exit_guard_system_message">闹钟还在响，2 秒后返回停止任务</string>
+    <string name="exit_guard_accessibility_description">闹钟仍在响铃。完成二维码或 NFC 任务后才能结束。点任意位置返回停止任务。</string>
 </resources>

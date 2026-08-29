@@ -18,6 +18,7 @@ AlarmRepository ----> DataStore preferences
 AlarmManager(setAlarmClock) -> AlarmReceiver -> AlarmRingingService
                                                     |
                                   full-screen / heads-up notification
+                                  + temporary exit-guard overlay
                                                     |
                                                     v
                                        AlarmRingingActivity
@@ -36,6 +37,7 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 - `alarm/AlarmScheduler.kt`: translates persisted configuration into alarm-clock operations; production and test PendingIntents are isolated.
 - `alarm/AlarmReceiver.kt`: starts the foreground ringing service when a scheduled broadcast arrives.
 - `alarm/AlarmRingingService.kt`: owns active sound, vibration, foreground notification, and ringing lifecycle; exposes process-local ringing state for UI routing only.
+- `alarm/AlarmExitGuardController.kt`: owns the temporary `TYPE_APPLICATION_OVERLAY` shown after a user-initiated Home/Recents exit while ringing. It can only reopen the challenge activity.
 - `AlarmRingingActivity.kt`: lock-screen challenge host. Successful credential verification is the normal dismissal boundary.
 - `challenge/`: QR and NFC encoding/decoding. QR frames are decoded locally with ZXing; no ML telemetry SDK is present. The payload is a random opaque credential, not personal or location data.
 - `ui/`: Compose presentation, onboarding, home/settings, and ringing screens.
@@ -55,11 +57,12 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 2. The receiver starts `AlarmRingingService` as a foreground service.
 3. The service starts sound/vibration and posts an ongoing alarm notification with full-screen, content, and action entry points.
 4. Android may launch the full-screen Activity while locked; while unlocked it may show a heads-up notification. Opening UpLock while the process is ringing also routes to the challenge Activity.
-5. QR/NFC parsing produces a candidate credential.
-6. The Activity authorizer accepts only an exact match and only once.
-7. The Activity passes the candidate credential to the non-exported ringing service.
-8. The service re-reads the persisted credential and independently verifies it before stopping.
-9. Verified completion releases ringing resources; production delivery has already scheduled the next occurrence.
+5. If the unlocked user deliberately leaves for Home/Recents and overlay access is granted, the service shows one exit guard that returns only to the challenge Activity after a tap or two seconds.
+6. QR/NFC parsing produces a candidate credential.
+7. The Activity authorizer accepts only an exact match and only once.
+8. The Activity passes the candidate credential to the non-exported ringing service.
+9. The service re-reads the persisted credential and independently verifies it before stopping.
+10. Verified completion releases ringing and overlay resources; production delivery has already scheduled the next occurrence.
 
 ### Restore
 
@@ -80,5 +83,6 @@ Higher layers may depend on lower-level abstractions. Persistence and scheduling
 - No controlled emergency recovery workflow yet.
 - Instrumented coverage exists for the initial alarm delivery and UI routing boundaries; process-death and physical-device coverage remain incomplete.
 - Android OEM battery and lock-screen behavior still needs a physical-device matrix.
+- Application overlays cannot prevent force-stop, power-off, uninstall, permission revocation, or every OEM task cleaner.
 
 Tracked remediation lives in `TECH_DEBT.md` rather than being hidden in feature work.

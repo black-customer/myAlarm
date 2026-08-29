@@ -20,6 +20,7 @@ data class SystemReadiness(
     val notifications: Boolean,
     val camera: Boolean,
     val fullScreen: Boolean,
+    val exitGuardReady: Boolean,
     val nfcAvailable: Boolean,
     val nfcEnabled: Boolean
 )
@@ -36,6 +37,7 @@ fun UpLockApp(
     onRequestNotifications: () -> Unit,
     onRequestCamera: () -> Unit,
     onRequestFullScreen: () -> Unit,
+    onRequestExitGuard: () -> Unit,
     onOpenNfc: () -> Unit,
     onPreviewAlarm: () -> Unit,
     onScheduleRealTest: () -> Unit
@@ -70,6 +72,7 @@ fun UpLockApp(
                         onRequestNotifications = onRequestNotifications,
                         onRequestCamera = onRequestCamera,
                         onRequestFullScreen = onRequestFullScreen,
+                        onRequestExitGuard = onRequestExitGuard,
                         onOpenNfc = onOpenNfc
                     )
                 }
@@ -84,6 +87,7 @@ fun UpLockApp(
                     onRequestNotifications = onRequestNotifications,
                     onRequestCamera = onRequestCamera,
                     onRequestFullScreen = onRequestFullScreen,
+                    onRequestExitGuard = onRequestExitGuard,
                     onOpenNfc = onOpenNfc,
                     onPreviewAlarm = onPreviewAlarm,
                     onScheduleRealTest = onScheduleRealTest

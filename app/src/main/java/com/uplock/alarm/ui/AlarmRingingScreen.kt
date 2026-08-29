@@ -57,6 +57,7 @@ import java.time.format.DateTimeFormatter
 fun AlarmRingingScreen(
     config: AlarmConfig?,
     hasCameraPermission: Boolean,
+    exitGuardReady: Boolean,
     onRequestCamera: () -> Unit,
     onChallengeCompleted: (String) -> Unit,
     onNfcListening: (Boolean, String) -> Unit
@@ -114,7 +115,11 @@ fun AlarmRingingScreen(
             }
             Spacer(Modifier.weight(1f))
             Text(
-                "返回键和电源键不会停止响铃",
+                if (exitGuardReady) {
+                    "返回、音量或离开应用都不会停止；系统会带你回到任务页"
+                } else {
+                    "返回和音量不会停止；离开后请从持续通知返回"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = .38f),
                 modifier = Modifier.padding(bottom = 8.dp)
