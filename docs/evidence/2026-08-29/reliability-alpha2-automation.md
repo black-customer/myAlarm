@@ -1,6 +1,7 @@
 # Reliability alpha.2 automated evidence
 
 - Date: 2026-08-29
+- Commit tested: `8fb84b1`
 - Candidate source identity: `0.2.0-alpha.2` (`versionCode 3`)
 - Stable signer SHA-256: `3C:4D:EE:AD:C1:A1:2F:A3:6C:60:5A:6D:9B:C0:12:BA:82:B1:1D:E5:AF:83:69:5C:49:25:AC:4A:1A:5C:AB:49`
 - Android target: `xiahua_test` AVD / `sdk_gphone64_x86_64`, Android 16, API 36, x86_64

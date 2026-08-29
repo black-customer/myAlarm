@@ -17,7 +17,7 @@ Android version: NOT RUN
 
 ## Required attachments and notes
 
-- Commit tested:
+- Commit tested: `8fb84b1`
 - APK SHA-256:
 - Upgrade source version and APK SHA-256:
 - ADB `install -r` result and retained configuration evidence:
