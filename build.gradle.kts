@@ -15,11 +15,15 @@ tasks.register("verifyProjectGuardrails") {
             "CONTRIBUTING.md",
             "docs/ARCHITECTURE.md",
             "docs/DEVELOPMENT.md",
+            "docs/SIGNING.md",
             "docs/TESTING.md",
             "docs/ROADMAP.md",
             "docs/STATUS.md",
             "scripts/verify-device.ps1",
             "scripts/verify-device.sh",
+            "scripts/build-alpha.ps1",
+            "scripts/build-alpha.sh",
+            "keystore.properties.example",
             ".agents/skills/uplock-android-qa/SKILL.md"
         )
         val missingFiles = requiredFiles.filterNot { file(it).isFile }

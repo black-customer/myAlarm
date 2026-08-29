@@ -13,6 +13,7 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+dist/
 .env
 .env.*
 .emulator.*.log

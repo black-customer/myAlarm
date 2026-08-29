@@ -32,6 +32,8 @@ Exit criteria: the complete gate passes from a clean checkout and governance fil
 - Completed: remove ML telemetry transport and enforce offline policy on the final merged manifest.
 - Completed: make the scheduled alarm challenge page reachable through system notification and app-launch fallbacks; split preview from real delivery testing.
 - Completed: restore edit-flow Back navigation and add NFC hardware onboarding.
+- Completed in code: add a ringing-only Home/Recents exit guard with explicit overlay permission and notification fallback; physical-device acceptance remains open.
+- Completed: establish stable sideload signing, versioned alpha packaging, signer verification, and upgrade documentation.
 - Remaining: add persistence/process-death and verified service-dismissal integration tests.
 - Complete Android 12+ physical-device acceptance for QR and NFC.
 - Test reboot, timezone, overnight idle, battery saver, and exact-alarm permission transitions.

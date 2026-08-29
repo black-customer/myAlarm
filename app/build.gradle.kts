@@ -1,8 +1,23 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val alphaSigningPropertiesFile = rootProject.file("keystore.properties")
+val alphaSigningProperties = Properties().apply {
+    if (alphaSigningPropertiesFile.isFile) {
+        alphaSigningPropertiesFile.inputStream().use(::load)
+    }
+}
+val alphaSigningPropertyNames = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val missingAlphaSigningProperties = alphaSigningPropertyNames.filter {
+    alphaSigningProperties.getProperty(it).isNullOrBlank()
+}
+val alphaSigningConfigured = alphaSigningPropertiesFile.isFile &&
+    missingAlphaSigningProperties.isEmpty()
 
 android {
     namespace = "com.uplock.alarm"
@@ -13,16 +28,34 @@ android {
         applicationId = "com.uplock.alarm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0-alpha.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
 
+    signingConfigs {
+        if (alphaSigningConfigured) {
+            getByName("debug") {
+                storeFile = rootProject.file(alphaSigningProperties.getProperty("storeFile"))
+                storePassword = alphaSigningProperties.getProperty("storePassword")
+                keyAlias = alphaSigningProperties.getProperty("keyAlias")
+                keyPassword = alphaSigningProperties.getProperty("keyPassword")
+            }
+            create("alpha") {
+                storeFile = rootProject.file(alphaSigningProperties.getProperty("storeFile"))
+                storePassword = alphaSigningProperties.getProperty("storePassword")
+                keyAlias = alphaSigningProperties.getProperty("keyAlias")
+                keyPassword = alphaSigningProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
+            signingConfig = signingConfigs.findByName("alpha")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -48,7 +81,32 @@ android {
         baseline = file("lint-baseline.xml")
         abortOnError = true
         warningsAsErrors = true
+        // Online "latest version" results change without a repository change. Dependency upgrades
+        // are isolated, reviewed changes tracked by Dependabot and TECH_DEBT rather than a build gate.
+        disable += "GradleDependency"
     }
+}
+
+val verifyAlphaSigningConfiguration by tasks.registering {
+    group = "verification"
+    description = "Fails release packaging unless the stable sideload signing key is configured."
+
+    doLast {
+        check(alphaSigningPropertiesFile.isFile) {
+            "Missing keystore.properties. Copy keystore.properties.example and configure the stable alpha key."
+        }
+        check(missingAlphaSigningProperties.isEmpty()) {
+            "Missing alpha signing properties: ${missingAlphaSigningProperties.joinToString()}"
+        }
+        val configuredStore = rootProject.file(alphaSigningProperties.getProperty("storeFile"))
+        check(configuredStore.isFile) {
+            "Configured alpha signing key does not exist: $configuredStore"
+        }
+    }
+}
+
+tasks.matching { it.name == "packageRelease" || it.name == "assembleRelease" }.configureEach {
+    dependsOn(verifyAlphaSigningConfiguration)
 }
 
 dependencies {
@@ -103,6 +161,32 @@ tasks.register("verifyMergedManifestPolicy") {
         }
         check("android:usesCleartextTraffic=\"true\"" !in manifest) {
             "Cleartext traffic must never be enabled in the merged manifest."
+        }
+    }
+}
+
+tasks.register("verifyReleaseMergedManifestPolicy") {
+    group = "verification"
+    description = "Checks permissions in the final release manifest after dependency merging."
+    dependsOn("processReleaseMainManifest")
+
+    doLast {
+        val mergedManifest = layout.buildDirectory.file(
+            "intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml"
+        ).get().asFile
+        check(mergedManifest.isFile) { "Merged release manifest was not generated: $mergedManifest" }
+
+        val manifest = mergedManifest.readText()
+        val forbiddenPermissions = listOf(
+            "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE"
+        )
+        val presentPermissions = forbiddenPermissions.filter { it in manifest }
+        check(presentPermissions.isEmpty()) {
+            "Offline policy violation in merged release manifest: ${presentPermissions.joinToString()}"
+        }
+        check("android:usesCleartextTraffic=\"true\"" !in manifest) {
+            "Cleartext traffic must never be enabled in the merged release manifest."
         }
     }
 }

@@ -13,6 +13,7 @@ All notable user-visible changes are recorded here. This project follows the spi
 - Pure JVM tests for exact challenge authorization, one-time completion, and local QR decoding.
 - A separate one-minute real alarm test that uses the same AlarmManager → Receiver → Service path as a scheduled alarm.
 - In-app NFC hardware guidance for writable NDEF NTAG213/215/216 tags.
+- A ringing-only exit guard that uses explicitly granted overlay access to return from Home/Recents to the QR/NFC task after a tap or two seconds, with system-visible feedback where Recents renders above ordinary app overlays.
 
 ### Changed
 
@@ -21,9 +22,12 @@ All notable user-visible changes are recorded here. This project follows the spi
 - Replace ML Kit barcode scanning with local ZXing frame decoding.
 - Schedule user alarms with `AlarmManager.setAlarmClock` and distinguish immediate preview from real delivery testing.
 - Treat disabled app notifications or a low-importance alarm channel as a blocking readiness problem.
+- Require exit-guard special access before newly enabling an alarm or running the one-minute real test, while preserving already-enabled alarms during upgrade.
+- Keep the quality gate reproducible by tracking dependency freshness through pinned Dependabot changes instead of Lint's time-dependent latest-version check.
 
 ### Fixed
 
+- Restored the original tester signing certificate, incremented the sideload version to `0.2.0-alpha.1` (`versionCode 2`), and added a fail-closed alpha packaging workflow so future APKs can replace existing installations without changing signer.
 - Removed transitive analytics transport that silently added Internet and network-state permissions to the final APK.
 - Extended the quality gate to inspect the dependency-merged manifest, not only the source manifest.
 - Made an active alarm reachable through full-screen notification, a visible “打开停止页” notification action, and automatic redirect when the app is opened while ringing.

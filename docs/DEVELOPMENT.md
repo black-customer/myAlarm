@@ -24,7 +24,9 @@ On macOS/Linux:
 ./gradlew assembleDebug
 ```
 
-The debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`. It is for local development only and must not be distributed to testers.
+
+For a versioned, stable-signature sideload package, configure ignored `keystore.properties` from the example and run `scripts/build-alpha.ps1` or `scripts/build-alpha.sh`. The verified delivery APK is created under ignored `dist/`; see `docs/SIGNING.md`.
 
 ## Required verification
 
@@ -44,7 +46,7 @@ It executes:
 - `verifyMergedManifestPolicy`: final dependency-merged manifest policy, including hidden network permissions;
 - `testDebugUnitTest`: local JVM tests;
 - `lintDebug`: Android structural/security/accessibility checks;
-- `assembleDebug`: compile and package the installable alpha.
+- `assembleDebug`: compile and package the local development APK.
 
 With an emulator or device connected, run the separate device gate:
 

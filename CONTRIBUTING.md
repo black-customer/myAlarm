@@ -27,6 +27,16 @@ bash scripts/verify.sh
 
 The gate verifies repository policy, runs JVM tests, runs Android Lint with new warnings treated as errors, and assembles the debug APK.
 
+## Sideload alpha package
+
+Tester APKs must use the stable sideload certificate and an incremented version code. On Windows run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-alpha.ps1
+```
+
+On macOS/Linux run `bash scripts/build-alpha.sh`. Distribute only the versioned APK created under ignored `dist/`; never distribute `app-debug.apk`. See `docs/SIGNING.md`. Keystores and `keystore.properties` must remain outside Git and the private key requires encrypted backup.
+
 ## Commit and review rules
 
 - Prefer `feat:`, `fix:`, `test:`, `docs:`, `refactor:`, and `chore:` prefixes.
