@@ -9,6 +9,7 @@ import com.uplock.alarm.data.AlarmConfig
 import com.uplock.alarm.data.AlarmConfigStore
 import com.uplock.alarm.data.AlarmRepository
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -35,7 +36,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setEnabled(enabled)
-            val updated = config.value.copy(enabled = enabled)
+            val updated = repository.config.first().copy(enabled = enabled)
             if (enabled) scheduler.schedule(updated) else scheduler.cancel()
         }
     }

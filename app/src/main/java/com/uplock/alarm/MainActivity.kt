@@ -31,6 +31,7 @@ import com.uplock.alarm.alarm.AlarmRingingService
 import com.uplock.alarm.alarm.AlarmRuntimeState
 import com.uplock.alarm.alarm.AlarmScheduler
 import com.uplock.alarm.challenge.NfcChallenge
+import com.uplock.alarm.challenge.startReaderMode
 import com.uplock.alarm.data.AlarmRepository
 import com.uplock.alarm.ui.SystemReadiness
 import com.uplock.alarm.ui.UpLockApp
@@ -100,9 +101,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        if (nfcWriteCallback != null) {
+        val callback = nfcWriteCallback
+        if (callback != null) {
             NfcAdapter.getDefaultAdapter(this)?.disableReaderMode(this)
             nfcWriteCallback = null
+            callback(Result.failure(IllegalStateException("写入被中断，请重新点击写入")))
         }
         super.onPause()
     }
@@ -204,21 +207,14 @@ class MainActivity : ComponentActivity() {
         }
 
         nfcWriteCallback = callback
-        adapter.enableReaderMode(
-            this,
-            { tag ->
-                val result = NfcChallenge.write(tag, token)
-                runOnUiThread {
-                    adapter.disableReaderMode(this)
-                    nfcWriteCallback?.invoke(result)
-                    nfcWriteCallback = null
-                }
-            },
-            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
-                NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V or
-                NfcAdapter.FLAG_READER_NFC_BARCODE,
-            null
-        )
+        adapter.startReaderMode(this) { tag ->
+            val result = NfcChallenge.write(tag, token)
+            runOnUiThread {
+                adapter.disableReaderMode(this)
+                nfcWriteCallback?.invoke(result)
+                nfcWriteCallback = null
+            }
+        }
     }
 
     private fun shareQr(bitmap: Bitmap) {

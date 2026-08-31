@@ -13,6 +13,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -21,11 +23,13 @@ import com.uplock.alarm.alarm.AlarmExitGuardPermission
 import com.uplock.alarm.alarm.AlarmRuntimeState
 import com.uplock.alarm.challenge.ChallengeCompletionAuthorizer
 import com.uplock.alarm.challenge.NfcChallenge
+import com.uplock.alarm.challenge.startReaderMode
 import com.uplock.alarm.data.AlarmRepository
 import com.uplock.alarm.data.ChallengeType
 import com.uplock.alarm.ui.AlarmRingingScreen
 import com.uplock.alarm.ui.theme.UpLockTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class AlarmRingingActivity : ComponentActivity() {
@@ -35,6 +39,7 @@ class AlarmRingingActivity : ComponentActivity() {
     private var nfcReaderActive = false
     private var challengeCompleted = false
     private var exitGuardSuppressed = false
+    private var challengeFeedback by mutableStateOf<String?>(null)
 
     private val cameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -74,11 +79,12 @@ class AlarmRingingActivity : ComponentActivity() {
                         cameraPermission.launch(Manifest.permission.CAMERA)
                     },
                     onChallengeCompleted = { candidateToken ->
-                        completeChallenge(config?.challengeToken, candidateToken)
+                        completeChallenge(candidateToken)
                     },
                     onNfcListening = { enabled, token ->
                         if (enabled) enableNfcReader(token) else disableNfcReader()
-                    }
+                    },
+                    nfcError = challengeFeedback
                 )
             }
         }
@@ -135,20 +141,11 @@ class AlarmRingingActivity : ComponentActivity() {
     private fun enableNfcReader(expectedToken: String) {
         val adapter = NfcAdapter.getDefaultAdapter(this) ?: return
         expectedNfcToken = expectedToken
-        if (!adapter.isEnabled || nfcReaderActive) return
-        expectedNfcToken = expectedToken
-        adapter.enableReaderMode(
-            this,
-            { tag ->
-                val token = NfcChallenge.read(tag)
-                runOnUiThread { completeChallenge(expectedNfcToken, token) }
-            },
-            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
-                NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V or
-                NfcAdapter.FLAG_READER_NFC_BARCODE,
-            null
-        )
-        nfcReaderActive = true
+        if (nfcReaderActive) return
+        nfcReaderActive = adapter.startReaderMode(this) { tag ->
+            val token = NfcChallenge.read(tag)
+            runOnUiThread { completeChallenge(token) }
+        }
     }
 
     private fun disableNfcReader(clearExpectedToken: Boolean = true) {
@@ -159,18 +156,27 @@ class AlarmRingingActivity : ComponentActivity() {
         if (clearExpectedToken) expectedNfcToken = null
     }
 
-    private fun completeChallenge(expectedToken: String?, candidateToken: String?) {
-        if (!completionAuthorizer.tryAuthorize(expectedToken, candidateToken)) return
-        challengeCompleted = true
-        disableNfcReader()
-        startService(
-            Intent(this, AlarmRingingService::class.java)
-                .setAction(AlarmRingingService.ACTION_DISMISS_COMPLETED)
-                .putExtra(AlarmRingingService.EXTRA_CHALLENGE_TOKEN, candidateToken)
-        )
+    private fun completeChallenge(candidateToken: String?) {
         lifecycleScope.launch {
-            delay(900)
+            val expectedToken = repository.config.first().challengeToken
+            if (!completionAuthorizer.tryAuthorize(expectedToken, candidateToken)) {
+                challengeFeedback = "这不是绑定的停止凭据，请使用指定任务凭据"
+                return@launch
+            }
+            challengeFeedback = null
+            challengeCompleted = true
+            disableNfcReader()
+            startService(
+                Intent(this@AlarmRingingActivity, AlarmRingingService::class.java)
+                    .setAction(AlarmRingingService.ACTION_DISMISS_COMPLETED)
+                    .putExtra(AlarmRingingService.EXTRA_CHALLENGE_TOKEN, candidateToken)
+            )
+            delay(CHALLENGE_FINISH_DELAY_MS)
             finishAndRemoveTask()
         }
+    }
+
+    private companion object {
+        const val CHALLENGE_FINISH_DELAY_MS = 900L
     }
 }

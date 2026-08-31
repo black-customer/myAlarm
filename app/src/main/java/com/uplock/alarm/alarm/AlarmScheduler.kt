@@ -15,9 +15,9 @@ internal class AlarmScheduler(private val context: Context) : AlarmScheduling {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     override fun schedule(config: AlarmConfig): Boolean {
+        if (!canScheduleExact()) return false
         cancel()
         val trigger = AlarmTimeCalculator.nextTrigger(config) ?: return false
-        if (!canScheduleExact()) return false
 
         scheduleAlarmClock(trigger.toInstant().toEpochMilli(), AlarmTriggerKind.SCHEDULED)
         return true
@@ -56,14 +56,10 @@ internal class AlarmScheduler(private val context: Context) : AlarmScheduling {
 
     private fun showAlarmPendingIntent(): PendingIntent = PendingIntent.getActivity(
         context,
-        SHOW_ALARM_REQUEST_CODE,
+        AlarmRequestCodes.SHOW_ALARM_ACTIVITY,
         Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         },
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-
-    private companion object {
-        const val SHOW_ALARM_REQUEST_CODE = 7304
-    }
 }

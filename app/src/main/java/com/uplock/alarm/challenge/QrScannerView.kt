@@ -40,8 +40,11 @@ fun QrScannerView(
     AndroidView(factory = { previewView }, modifier = modifier)
 
     DisposableEffect(lifecycleOwner, active) {
+        var disposed = false
+        var luminanceBuffer = ByteArray(0)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         val listener = Runnable {
+            if (disposed) return@Runnable
             runCatching {
                 val cameraProvider = cameraProviderFuture.get()
                 cameraProvider.unbindAll()
@@ -56,7 +59,11 @@ fun QrScannerView(
                     .also { useCase ->
                         useCase.setAnalyzer(cameraExecutor) { imageProxy ->
                             try {
-                                decodeQr(decoder, imageProxy)?.let { code ->
+                                val requiredSize = imageProxy.width * imageProxy.height
+                                if (luminanceBuffer.size != requiredSize) {
+                                    luminanceBuffer = ByteArray(requiredSize)
+                                }
+                                decodeQr(decoder, imageProxy, luminanceBuffer)?.let { code ->
                                     mainExecutor.execute { onCodeFound(code) }
                                 }
                             } catch (_: Exception) {
@@ -77,6 +84,7 @@ fun QrScannerView(
         cameraProviderFuture.addListener(listener, mainExecutor)
 
         onDispose {
+            disposed = true
             if (cameraProviderFuture.isDone) {
                 runCatching { cameraProviderFuture.get().unbindAll() }
             }
@@ -88,16 +96,15 @@ fun QrScannerView(
     }
 }
 
-private fun decodeQr(decoder: QrFrameDecoder, imageProxy: ImageProxy): String? =
-    decoder.decode(copyLuminancePlane(imageProxy), imageProxy.width, imageProxy.height)
+private fun decodeQr(decoder: QrFrameDecoder, imageProxy: ImageProxy, output: ByteArray): String? =
+    decoder.decode(copyLuminancePlane(imageProxy, output), imageProxy.width, imageProxy.height)
 
-private fun copyLuminancePlane(imageProxy: ImageProxy): ByteArray {
+private fun copyLuminancePlane(imageProxy: ImageProxy, output: ByteArray): ByteArray {
     val plane = imageProxy.planes.first()
     val buffer = plane.buffer.duplicate()
     buffer.rewind()
     val width = imageProxy.width
     val height = imageProxy.height
-    val output = ByteArray(width * height)
 
     if (plane.pixelStride == 1 && plane.rowStride == width) {
         buffer.get(output)

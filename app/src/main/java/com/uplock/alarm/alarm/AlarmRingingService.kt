@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -56,31 +57,28 @@ class AlarmRingingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_DISMISS_COMPLETED -> {
-                verifyDismissal(intent.getStringExtra(EXTRA_CHALLENGE_TOKEN), startId)
-                return if (isRinging()) START_STICKY else START_NOT_STICKY
-            }
+            ACTION_DISMISS_COMPLETED -> verifyDismissal(intent.getStringExtra(EXTRA_CHALLENGE_TOKEN), startId)
 
             ACTION_SHOW_EXIT_GUARD -> {
                 exitGuardController.show()
                 if (!isRinging()) stopSelfResult(startId)
-                return if (isRinging()) START_STICKY else START_NOT_STICKY
             }
 
             ACTION_HIDE_EXIT_GUARD -> {
                 exitGuardController.hide()
                 if (!isRinging()) stopSelfResult(startId)
-                return if (isRinging()) START_STICKY else START_NOT_STICKY
+            }
+
+            else -> {
+                startForeground(NOTIFICATION_ID, AlarmNotificationFactory.create(this))
+                AlarmRuntimeState.markRinging(true)
+                acquireWakeLock()
+                startSound()
+                startVibration()
+                publishResourceState()
             }
         }
-
-        startForeground(NOTIFICATION_ID, AlarmNotificationFactory.create(this))
-        AlarmRuntimeState.markRinging(true)
-        acquireWakeLock()
-        startSound()
-        startVibration()
-        publishResourceState()
-        return START_STICKY
+        return if (isRinging()) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -88,11 +86,7 @@ class AlarmRingingService : Service() {
         runCatching { unregisterReceiver(screenOffReceiver) }
         AlarmRuntimeState.markRinging(false)
         serviceScope.cancel()
-        mediaPlayer?.runCatching {
-            if (isPlaying) stop()
-            release()
-        }
-        mediaPlayer = null
+        mediaPlayer?.let(::releasePlayer)
         stopVibration()
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
@@ -126,46 +120,71 @@ class AlarmRingingService : Service() {
         if (wakeLock?.isHeld == true) return
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "UpLock:AlarmWakeLock")
-            .apply { acquire(60 * 60 * 1_000L) }
+            .apply { acquire(WAKE_LOCK_TIMEOUT_MS) }
     }
 
     private fun startSound() {
         if (mediaPlayer?.isPlaying == true) return
-        val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ?: Settings.System.DEFAULT_ALARM_ALERT_URI
-        mediaPlayer = MediaPlayer().apply {
+        val candidates = buildList {
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.let(::add)
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)?.let(::add)
+            Settings.System.DEFAULT_ALARM_ALERT_URI?.let(::add)
+        }
+        startSoundFrom(candidates)
+    }
+
+    private fun startSoundFrom(candidates: List<Uri>) {
+        val uri = candidates.firstOrNull() ?: return
+        val player = MediaPlayer()
+        mediaPlayer = player
+        player.runCatching {
             setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             )
-            setDataSource(this@AlarmRingingService, alarmUri)
             isLooping = true
-            prepare()
-            start()
+            setOnPreparedListener { prepared ->
+                if (prepared === mediaPlayer) prepared.start()
+            }
+            setOnErrorListener { failed, _, _ ->
+                releasePlayer(failed)
+                startSoundFrom(candidates.drop(1))
+                true
+            }
+            setDataSource(this@AlarmRingingService, uri)
+            prepareAsync()
+        }.onFailure {
+            releasePlayer(player)
+            startSoundFrom(candidates.drop(1))
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun startVibration() {
-        val effect = VibrationEffect.createWaveform(longArrayOf(0, 700, 350), 0)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(effect)
-        } else {
-            (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).vibrate(effect)
+    private fun releasePlayer(player: MediaPlayer) {
+        if (mediaPlayer === player) mediaPlayer = null
+        player.runCatching {
+            if (isPlaying) stop()
+            release()
         }
+        publishResourceState()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun defaultVibrator(): Vibrator =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(VibratorManager::class.java).defaultVibrator
+        } else {
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+
+    private fun startVibration() {
+        defaultVibrator().vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 350), 0))
         vibrationActive = true
     }
 
-    @Suppress("DEPRECATION")
     private fun stopVibration() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getSystemService(VibratorManager::class.java).defaultVibrator.cancel()
-        } else {
-            (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel()
-        }
+        defaultVibrator().cancel()
         vibrationActive = false
     }
 
@@ -187,5 +206,6 @@ class AlarmRingingService : Service() {
         const val ACTION_HIDE_EXIT_GUARD = "com.uplock.alarm.action.HIDE_EXIT_GUARD"
         const val EXTRA_CHALLENGE_TOKEN = "com.uplock.alarm.extra.CHALLENGE_TOKEN"
         private const val NOTIFICATION_ID = AlarmNotificationPolicy.NOTIFICATION_ID
+        private const val WAKE_LOCK_TIMEOUT_MS = 60 * 60 * 1_000L
     }
 }
