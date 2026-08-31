@@ -14,7 +14,7 @@ import com.uplock.alarm.R
 
 object AlarmNotificationPolicy {
     const val CHANNEL_ID = "alarm_ringing"
-    const val NOTIFICATION_ID = 7300
+    const val NOTIFICATION_ID = AlarmRequestCodes.NOTIFICATION_ID
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)

@@ -12,7 +12,7 @@ object AlarmNotificationFactory {
     fun create(context: Context): Notification {
         val openChallenge = PendingIntent.getActivity(
             context,
-            OPEN_CHALLENGE_REQUEST_CODE,
+            AlarmRequestCodes.OPEN_CHALLENGE,
             Intent(context, AlarmRingingActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             },
@@ -38,6 +38,4 @@ object AlarmNotificationFactory {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
-
-    private const val OPEN_CHALLENGE_REQUEST_CODE = 7302
 }

@@ -5,9 +5,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.uplock.alarm.data.AlarmRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -22,16 +19,11 @@ class AlarmReceiver : BroadcastReceiver() {
 
         if (!kind.rescheduleAfterDelivery) return
 
-        val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                AlarmRestoreCoordinator(
-                    configStore = AlarmRepository(context),
-                    scheduling = AlarmScheduler(context)
-                ).onAlarmDelivered(kind)
-            } finally {
-                pendingResult.finish()
-            }
+        goAsyncOnIo {
+            AlarmRestoreCoordinator(
+                configStore = AlarmRepository(context),
+                scheduling = AlarmScheduler(context)
+            ).onAlarmDelivered(kind)
         }
     }
 
