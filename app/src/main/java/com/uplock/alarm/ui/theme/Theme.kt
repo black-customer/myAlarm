@@ -1,8 +1,10 @@
 package com.uplock.alarm.ui.theme
 
 import android.app.Activity
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -13,12 +15,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 val Ink = Color(0xFF101B2D)
 val Night = Color(0xFF14213D)
 val DeepNight = Color(0xFF0E1930)
+val Panel = Color(0xFF1A2948)
 val Mist = Color(0xFFF4F7FB)
 val Dawn = Color(0xFFFFB45A)
 val Wake = Color(0xFFFF704D)
@@ -102,6 +106,13 @@ private val UpLockTypography = Typography(
     )
 )
 
+private val UpLockShapes = Shapes(
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
+)
+
 @Composable
 fun UpLockTheme(darkAlarmScreen: Boolean = false, content: @Composable () -> Unit) {
     val view = LocalView.current
@@ -117,6 +128,7 @@ fun UpLockTheme(darkAlarmScreen: Boolean = false, content: @Composable () -> Uni
     MaterialTheme(
         colorScheme = UpLockColors,
         typography = UpLockTypography,
+        shapes = UpLockShapes,
         content = content
     )
 }

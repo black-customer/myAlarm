@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -47,11 +46,13 @@ import com.uplock.alarm.data.AlarmConfig
 import com.uplock.alarm.data.ChallengeType
 import com.uplock.alarm.ui.theme.Dawn
 import com.uplock.alarm.ui.theme.DeepNight
+import com.uplock.alarm.ui.theme.Panel
 import com.uplock.alarm.ui.theme.Sky
 import com.uplock.alarm.ui.theme.Success
 import com.uplock.alarm.ui.theme.Wake
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+
+private val CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 fun AlarmRingingScreen(
@@ -60,7 +61,8 @@ fun AlarmRingingScreen(
     exitGuardReady: Boolean,
     onRequestCamera: () -> Unit,
     onChallengeCompleted: (String) -> Unit,
-    onNfcListening: (Boolean, String) -> Unit
+    onNfcListening: (Boolean, String) -> Unit,
+    nfcError: String? = null
 ) {
     var errorText by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf(false) }
@@ -79,7 +81,7 @@ fun AlarmRingingScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
+                rememberCurrentTime().toLocalTime().format(CLOCK_FORMAT),
                 style = MaterialTheme.typography.displayMedium,
                 color = Color.White
             )
@@ -101,6 +103,7 @@ fun AlarmRingingScreen(
                     onRequestCamera = onRequestCamera,
                     onMatched = {
                         success = true
+                        errorText = null
                         onChallengeCompleted(it)
                     },
                     onError = { errorText = it }
@@ -109,9 +112,11 @@ fun AlarmRingingScreen(
                 NfcAlarmTask()
             }
 
-            errorText?.let {
-                Spacer(Modifier.height(12.dp))
-                Text(it, color = Dawn, textAlign = TextAlign.Center)
+            if (!success) {
+                (errorText ?: nfcError)?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Text(it, color = Dawn, textAlign = TextAlign.Center)
+                }
             }
             Spacer(Modifier.weight(1f))
             Text(
@@ -120,8 +125,8 @@ fun AlarmRingingScreen(
                 } else {
                     "返回和音量不会停止；离开后请从持续通知返回"
                 },
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = .38f),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = .65f),
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
@@ -138,8 +143,8 @@ private fun QrAlarmTask(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().height(400.dp),
-        shape = RoundedCornerShape(30.dp),
-        color = Color(0xFF1A2948)
+        shape = MaterialTheme.shapes.extraLarge,
+        color = Panel
     ) {
         if (!hasCameraPermission) {
             Column(
@@ -157,7 +162,7 @@ private fun QrAlarmTask(
         } else {
             Box(Modifier.fillMaxSize()) {
                 QrScannerView(
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp)),
+                    modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.extraLarge),
                     onCodeFound = { code ->
                         if (ChallengeCredential.matches(expectedToken, code)) {
                             onMatched(code)
@@ -170,7 +175,7 @@ private fun QrAlarmTask(
                 ScannerFrame(Modifier.align(Alignment.Center).size(235.dp))
                 Surface(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(14.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = MaterialTheme.shapes.small,
                     color = DeepNight.copy(alpha = .82f)
                 ) {
                     Text("将二维码完整放入框内", color = Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
@@ -225,10 +230,12 @@ private fun NfcAlarmTask() {
                 drawCircle(Sky.copy(alpha = .08f), radius = size.minDimension * .46f * scale)
                 drawCircle(Sky.copy(alpha = .18f), radius = size.minDimension * .33f * scale, style = Stroke(2.dp.toPx()))
             }
-            Box(
-                modifier = Modifier.size(128.dp).background(Dawn, CircleShape),
-                contentAlignment = Alignment.Center
-            ) { Text("NFC", color = DeepNight, fontSize = 28.sp, fontWeight = FontWeight.Black) }
+            NfcBadge(
+                size = 128.dp,
+                fontSize = 28.sp,
+                background = Dawn,
+                textColor = DeepNight
+            )
         }
         Text("把手机贴近绑定的 NFC 标签", color = Color.White, style = MaterialTheme.typography.titleLarge)
         Text("保持贴近，直到闹钟停止", color = Color.White.copy(alpha = .55f))

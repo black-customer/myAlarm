@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -160,7 +159,7 @@ internal fun SetupFlow(
                 OutlinedButton(
                     onClick = { step-- },
                     modifier = Modifier.height(54.dp),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = MaterialTheme.shapes.medium
                 ) { Text("上一步", color = Ink) }
             }
             val canContinue = when (step) {
@@ -179,7 +178,7 @@ internal fun SetupFlow(
                 },
                 enabled = canContinue,
                 modifier = Modifier.weight(1f).height(54.dp),
-                shape = RoundedCornerShape(18.dp),
+                shape = MaterialTheme.shapes.medium,
                 colors = ButtonDefaults.buttonColors(containerColor = Wake)
             ) { Text(if (step < 2) "继续" else "启用闹钟") }
         }

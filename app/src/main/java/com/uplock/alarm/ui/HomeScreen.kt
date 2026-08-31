@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,7 +48,6 @@ import com.uplock.alarm.data.AlarmConfig
 import com.uplock.alarm.data.ChallengeType
 import com.uplock.alarm.ui.theme.Dawn
 import com.uplock.alarm.ui.theme.Ink
-import com.uplock.alarm.ui.theme.Mist
 import com.uplock.alarm.ui.theme.Muted
 import com.uplock.alarm.ui.theme.Night
 import com.uplock.alarm.ui.theme.Sky
@@ -74,8 +74,9 @@ internal fun HomeScreen(
     onPreviewAlarm: () -> Unit,
     onScheduleRealTest: () -> Unit
 ) {
-    val next = remember(config, ZonedDateTime.now().minute) {
-        AlarmTimeCalculator.nextTrigger(config, ZonedDateTime.now())
+    val now = rememberCurrentTime()
+    val next = remember(config, now) {
+        AlarmTimeCalculator.nextTrigger(config, now)
     }
     val challengeReady = when (config.challengeType) {
         ChallengeType.QR -> readiness.camera
@@ -101,19 +102,20 @@ internal fun HomeScreen(
             Switch(
                 checked = config.enabled,
                 onCheckedChange = onToggle,
+                modifier = Modifier.semantics { contentDescription = "启用闹钟" },
                 colors = SwitchDefaults.colors(checkedTrackColor = Wake)
             )
         }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(30.dp),
+            shape = MaterialTheme.shapes.extraLarge,
             color = Night,
             shadowElevation = 2.dp
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
-                    if (config.enabled && next != null) nextLabel(next) else "闹钟已暂停",
+                    if (config.enabled && next != null) nextLabel(next, now) else "闹钟已暂停",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (config.enabled) Dawn else Color.White.copy(alpha = .6f)
                 )
@@ -125,7 +127,7 @@ internal fun HomeScreen(
                     )
                     if (next != null) {
                         Text(
-                            "  ${untilLabel(next)}",
+                            "  ${untilLabel(next, now)}",
                             modifier = Modifier.padding(bottom = 10.dp),
                             color = Color.White.copy(alpha = .65f),
                             style = MaterialTheme.typography.bodyMedium
@@ -141,7 +143,7 @@ internal fun HomeScreen(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            shape = MaterialTheme.shapes.large,
             color = Color.White
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -151,7 +153,11 @@ internal fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .background(if (config.challengeType == ChallengeType.QR) Sky else Dawn, CircleShape),
+                            .background(if (config.challengeType == ChallengeType.QR) Sky else Dawn, CircleShape)
+                            .semantics {
+                                contentDescription =
+                                    if (config.challengeType == ChallengeType.QR) "二维码挑战" else "NFC 挑战"
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -186,22 +192,16 @@ internal fun HomeScreen(
             )
         }
 
-        Text(
-            if (readiness.exitGuardReady) {
-                "防退出保护已开启：响铃时离开应用会自动返回停止任务。"
-            } else {
-                "防退出保护未开启，响铃时仍可能离开停止页。"
-            },
-            color = if (readiness.exitGuardReady) Success else Wake,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        ExitGuardHint(
+            enabled = readiness.exitGuardReady,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            textAlign = TextAlign.Center
         )
 
         Button(
             onClick = onEdit,
             modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(18.dp),
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.buttonColors(containerColor = Night)
         ) { Text("修改闹钟") }
         if (config.challengeType == ChallengeType.NFC) {
@@ -212,14 +212,14 @@ internal fun HomeScreen(
         }
         OutlinedButton(
             onClick = onPreviewAlarm,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(18.dp)
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = MaterialTheme.shapes.medium
         ) { Text("立即试响声音和停止页", color = Ink) }
         OutlinedButton(
             onClick = onScheduleRealTest,
             enabled = allReady,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(18.dp)
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = MaterialTheme.shapes.medium
         ) { Text("1 分钟后真实测试", color = if (allReady) Ink else Muted) }
         Text(
             "立即试响只验证声音和停止页；真实测试才会经过正式定时链路。请分别在亮屏和锁屏状态验证。关机、强制停止或卸载应用仍会中断闹钟。",
@@ -265,18 +265,19 @@ private fun WakePath(label: String, enabled: Boolean) {
     }
 }
 
-private fun nextLabel(next: ZonedDateTime): String {
-    val now = ZonedDateTime.now(next.zone)
+private val WEEKDAY_FORMAT = DateTimeFormatter.ofPattern("EEEE", Locale.CHINA)
+
+private fun nextLabel(next: ZonedDateTime, now: ZonedDateTime): String {
     val day = when (next.toLocalDate()) {
         now.toLocalDate() -> "今天"
         now.toLocalDate().plusDays(1) -> "明天"
-        else -> next.format(DateTimeFormatter.ofPattern("EEEE", Locale.CHINA))
+        else -> next.format(WEEKDAY_FORMAT)
     }
     return "$day · 下一次响铃"
 }
 
-private fun untilLabel(next: ZonedDateTime): String {
-    val minutes = Duration.between(ZonedDateTime.now(next.zone), next).toMinutes().coerceAtLeast(0)
+private fun untilLabel(next: ZonedDateTime, now: ZonedDateTime): String {
+    val minutes = Duration.between(now, next).toMinutes().coerceAtLeast(0)
     val hours = minutes / 60
     val rest = minutes % 60
     return when {

@@ -11,11 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +56,7 @@ internal fun ChallengeSetup(
     onOpenNfc: () -> Unit
 ) {
     var nfcStatus by remember { mutableStateOf<String?>(null) }
+    var isWritingNfc by remember { mutableStateOf(false) }
     Text("用什么动作停止？", style = MaterialTheme.typography.headlineLarge)
     Text("把任务点放在必须离床才能到达的位置。", color = Muted)
     Spacer(Modifier.size(22.dp))
@@ -85,7 +85,7 @@ internal fun ChallengeSetup(
 
     if (draft.challengeType == ChallengeType.QR) {
         val bitmap = remember(draft.challengeToken) { QrCode.create(draft.challengeToken, 640) }
-        Surface(shape = RoundedCornerShape(26.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = MaterialTheme.shapes.large, color = Color.White, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
@@ -94,24 +94,26 @@ internal fun ChallengeSetup(
                 )
                 Text("把它打印或保存后贴在「${draft.challengeLabel}」", textAlign = TextAlign.Center)
                 Spacer(Modifier.size(12.dp))
-                OutlinedButton(onClick = { onShareQr(bitmap) }, shape = RoundedCornerShape(15.dp)) {
+                OutlinedButton(onClick = { onShareQr(bitmap) }, shape = MaterialTheme.shapes.small) {
                     Text("分享 / 打印二维码", color = Ink)
                 }
                 Spacer(Modifier.size(8.dp))
                 Button(
                     onClick = { onDraftChange(draft.copy(challengeReady = true)) },
                     colors = ButtonDefaults.buttonColors(containerColor = if (draft.challengeReady) Success else Night),
-                    shape = RoundedCornerShape(15.dp)
+                    shape = MaterialTheme.shapes.small
                 ) { Text(if (draft.challengeReady) "✓ 已贴到指定位置" else "我已经贴好了") }
             }
         }
     } else {
-        Surface(shape = RoundedCornerShape(26.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = MaterialTheme.shapes.large, color = Color.White, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier.size(100.dp).background(Dawn.copy(alpha = .35f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) { Text("NFC", fontWeight = FontWeight.Black, color = Night, fontSize = 25.sp) }
+                NfcBadge(
+                    size = 100.dp,
+                    fontSize = 25.sp,
+                    background = Dawn.copy(alpha = .35f),
+                    textColor = Night
+                )
                 Spacer(Modifier.size(14.dp))
                 Text("准备一枚可写的 NFC 标签", style = MaterialTheme.typography.titleLarge)
                 Text(
@@ -120,7 +122,7 @@ internal fun ChallengeSetup(
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.size(10.dp))
-                Surface(shape = RoundedCornerShape(18.dp), color = Cloud) {
+                Surface(shape = MaterialTheme.shapes.medium, color = Cloud) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -148,8 +150,10 @@ internal fun ChallengeSetup(
                 } else {
                     Button(
                         onClick = {
+                            isWritingNfc = true
                             nfcStatus = "请把手机贴近 NFC 标签…"
                             onWriteNfc(draft.challengeToken) { result ->
+                                isWritingNfc = false
                                 result.onSuccess {
                                     nfcStatus = "写入成功，可以贴到指定位置了"
                                     onDraftChange(draft.copy(challengeReady = true))
@@ -158,10 +162,19 @@ internal fun ChallengeSetup(
                                 }
                             }
                         },
+                        enabled = !isWritingNfc,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (draft.challengeReady) Success else Night
                         )
-                    ) { Text(if (draft.challengeReady) "✓ NFC 已绑定" else "写入 NFC 标签") }
+                    ) {
+                        Text(
+                            when {
+                                isWritingNfc -> "等待 NFC 标签…"
+                                draft.challengeReady -> "✓ NFC 已绑定"
+                                else -> "写入 NFC 标签"
+                            }
+                        )
+                    }
                 }
                 nfcStatus?.let {
                     Text(
@@ -186,10 +199,10 @@ private fun ChallengeChoice(
 ) {
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(MaterialTheme.shapes.medium)
             .clickable(enabled = enabled, onClick = onClick)
-            .border(2.dp, if (selected) Wake else Color.Transparent, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
+            .border(2.dp, if (selected) Wake else Color.Transparent, MaterialTheme.shapes.medium),
+        shape = MaterialTheme.shapes.medium,
         color = if (selected) Color.White else Cloud.copy(alpha = if (enabled) 1f else .45f)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -209,9 +222,12 @@ private fun LocationPicker(label: String, onChange: (String) -> Unit) {
             options.forEach { option ->
                 val active = label == option
                 Surface(
-                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { onChange(option) },
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable { onChange(option) },
                     color = if (active) Night else Cloud,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = MaterialTheme.shapes.small
                 ) {
                     Text(
                         option,
