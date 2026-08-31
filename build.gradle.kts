@@ -29,6 +29,8 @@ tasks.register("verifyProjectGuardrails") {
             "scripts/verify-upgrade-emulator.sh",
             "scripts/verify-process-restart-emulator.ps1",
             "scripts/verify-process-restart-emulator.sh",
+            "scripts/build-acceptance-candidate.ps1",
+            "scripts/build-acceptance-candidate.sh",
             "keystore.properties.example",
             ".agents/skills/uplock-android-qa/SKILL.md"
         )

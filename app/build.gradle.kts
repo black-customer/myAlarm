@@ -70,6 +70,12 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("acceptance") {
+            initWith(getByName("release"))
+            versionNameSuffix = "-acceptance"
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.findByName("alpha")
+        }
     }
 
     compileOptions {
@@ -164,6 +170,12 @@ tasks.matching {
     dependsOn(verifyAlphaSigningConfiguration, verifyAlphaReleaseEvidence)
 }
 
+tasks.matching {
+    it.name == "packageAcceptance" || it.name == "assembleAcceptance"
+}.configureEach {
+    dependsOn(verifyAlphaSigningConfiguration)
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.core:core-ktx:1.15.0")
@@ -242,6 +254,32 @@ tasks.register("verifyReleaseMergedManifestPolicy") {
         }
         check("android:usesCleartextTraffic=\"true\"" !in manifest) {
             "Cleartext traffic must never be enabled in the merged release manifest."
+        }
+    }
+}
+
+tasks.register("verifyAcceptanceMergedManifestPolicy") {
+    group = "verification"
+    description = "Checks permissions in the final acceptance manifest after dependency merging."
+    dependsOn("processAcceptanceMainManifest")
+
+    doLast {
+        val mergedManifest = layout.buildDirectory.file(
+            "intermediates/merged_manifest/acceptance/processAcceptanceMainManifest/AndroidManifest.xml"
+        ).get().asFile
+        check(mergedManifest.isFile) { "Merged acceptance manifest was not generated: $mergedManifest" }
+
+        val manifest = mergedManifest.readText()
+        val forbiddenPermissions = listOf(
+            "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE"
+        )
+        val presentPermissions = forbiddenPermissions.filter { it in manifest }
+        check(presentPermissions.isEmpty()) {
+            "Offline policy violation in merged acceptance manifest: ${presentPermissions.joinToString()}"
+        }
+        check("android:usesCleartextTraffic=\"true\"" !in manifest) {
+            "Cleartext traffic must never be enabled in the merged acceptance manifest."
         }
     }
 }
