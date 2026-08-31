@@ -38,6 +38,24 @@ All notable user-visible changes are recorded here. This project follows the spi
 - System Back/gesture navigation now moves to the previous setup step or returns from alarm editing to Home instead of exiting the app.
 - Malformed or out-of-range non-sensitive saved fields now fall back safely without enabling the alarm or replacing a valid QR/NFC credential.
 
+### Fixed
+
+- Toggling an alarm now reads the latest saved configuration before scheduling, instead of a possibly-stale UI snapshot that could schedule the wrong time.
+- Enabling an alarm no longer silently loses the schedule when the exact-alarm permission is missing; the permission is checked before the previous alarm is cancelled.
+- Challenge verification reads the stored credential directly, so a valid QR/NFC scan is no longer rejected when the first configuration snapshot has not loaded yet.
+- Alarm sound now prepares asynchronously and falls back to the next available ringtone on failure, instead of ringing silently (vibration only).
+- The QR scanner no longer risks keeping the camera bound after the screen is closed, and avoids allocating a luminance buffer per frame.
+- Interrupting an NFC write (leaving the screen) now reports the interruption instead of leaving the write pending.
+- The NFC write button is disabled while waiting for a tag, preventing duplicate write attempts.
+- A successful QR/NFC match on the ringing screen clears the previous error text instead of showing both.
+
+### Changed
+
+- The ringing-screen clock and Home countdown now refresh every minute instead of staying frozen until something else redraws.
+- The ringing screen shows a visible message when a touched NFC tag does not match the bound credential.
+- Unified design tokens for corner radii, button heights, and accent color; rounded dark ringing panel color into the palette.
+- Accessibility and touch polish: switch and challenge icons have content descriptions, weekday selection exposes selected state, readiness actions and location chips meet minimum touch targets, and the ringing-screen bottom hint is larger and more readable.
+
 ## [0.1.0] - 2026-08-23
 
 ### Added
